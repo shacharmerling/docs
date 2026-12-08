@@ -12,15 +12,34 @@ is shown only when your account has API access.
 
 | Type | Use it for |
 | --- | --- |
-| **User API Keys** | Your own scripts and tools. The key acts as you. |
-| **Service API Keys** | Automation that should not depend on one person's account. |
+| **User API Keys** | Your own scripts and tools. The key acts as you. Create one on **API Access**. |
+| **Service API Keys** | Automation that should not depend on one person's account. Admins create them on **Admin → API Keys**. |
 
-{/* TODO: confirm who can create service keys (admins only?) and whether keys expire by default. */}
+{/* TODO: confirm whether keys expire by default. */}
 
-## Create a key
+## Create a user key
 
 Open **API Access** and click **Generate API Key**. Copy the key when it is shown and store it
 somewhere safe.
+
+## Create a service key
+
+You need the **Admin** role.
+
+1. Open **Admin → API Keys** and click **New Service Key**.
+2. Name the key. Use letters, numbers, `-` and `_`.
+3. Choose its role:
+
+   | Role | Access |
+   | --- | --- |
+   | **Viewer** | Read-only access to job insights and run metrics |
+   | **Editor** | Can read data and modify job configurations |
+   | **Admin** | Full access, including account settings and Databricks settings |
+
+4. Limit it to one workspace, or choose **All workspaces**.
+5. Click **Create Key**, then copy the key from **Save Your Key**. It isn't shown again.
+
+Service keys show when they were created, last used and last rotated.
 
 ## Rotate or revoke a key
 

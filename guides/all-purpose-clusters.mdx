@@ -1,0 +1,41 @@
+---
+title: "All-purpose clusters"
+description: "Turn on Zipher for an all-purpose cluster and the jobs that run on it."
+---
+
+On an all-purpose cluster, Zipher is installed on the cluster itself, and the cluster is optimized as one unit
+across everything that runs on it. [Workload support](/guides/workload-support#all-purpose-clusters) lists what
+a cluster needs before you turn Zipher on.
+
+<Note>
+  All-purpose cluster optimization may be enabled for your account. Ask Zipher if you don't see the
+  **All-Purpose Clusters** tab on the **Workloads** page.
+</Note>
+
+## Find your clusters
+
+The **All-Purpose Clusters** tab on the **Workloads** page lists each cluster with whether Zipher is on, its
+active jobs, cost breakdown and total cost over the last 30 days, and a projected annual cost based on those
+30 days. Use the quick filters to narrow the list, or **Export CSV** to download it.
+
+## Turn Zipher on or off
+
+You need the **Editor** or **Admin** role.
+
+1. Open the cluster's **Cluster Configuration**.
+2. Turn **Enable Zipher** on or off.
+3. Click **Save Changes**.
+
+<Warning>
+  Enabling Zipher never restarts the cluster: it takes effect at the cluster's next start. Disabling Zipher
+  updates the cluster's configuration, so **a running cluster is restarted**. Disable it when a restart is
+  acceptable.
+</Warning>
+
+## Jobs that run on the cluster
+
+A job that runs on an all-purpose cluster takes its Zipher settings from the cluster. Its
+[Workload Configuration](/guides/configure-a-job) says the job is configured at the cluster level and links to
+the cluster's settings, and the job's settings can't be set separately.
+
+Cost and savings are reported for the cluster as a whole, not per job.
