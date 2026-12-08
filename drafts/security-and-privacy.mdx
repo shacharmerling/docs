@@ -1,0 +1,125 @@
+---
+title: "Security and privacy"
+description: "Architecture, data flows, what Zipher collects, credentials and the controls you keep."
+---
+
+Zipher is built so that the identity it uses, the permissions it holds and the data it receives are all under your control. This section is written for security reviewers.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph you["Your Databricks workspace and cloud"]
+    clusters["<b>Databricks clusters</b><br/>Zipher Collector runs on each node.<br/>Starts and ends with the cluster."]
+    orch["<b>Your orchestrator (SDK jobs only)</b><br/>Requests a cluster configuration per run."]
+    wsapi["<b>Databricks workspace API</b><br/>Jobs, clusters, warehouses, system tables."]
+    billing["<b>Cloud billing export (optional)</b><br/>AWS cost report or Azure cost export."]
+    team["<b>Your team</b><br/>Browser, scripts and CI"]
+  end
+  subgraph zipher["Zipher, hosted on AWS"]
+    zapi["<b>Zipher API</b><br/>Identifies each workspace by its own API key.<br/>Never connects to a cluster."]
+    core["<b>Zipher Core</b><br/>Builds a profile per workload and chooses configurations.<br/>Calls your workspace as the service principal you own."]
+    portal["<b>Portal and Zipher API</b>"]
+  end
+  clusters -- "1 · metrics" --> zapi
+  orch -- "5 · SDK request" --> zapi
+  core -- "2, 3 · API calls" --> wsapi
+  core -- "4 · cost files" --> billing
+  team -- "6 · sign-in, API" --> portal
+  zapi --> core
+```
+
+Flows 1, 5 and 6 start from your side. Flows 2, 3 and 4 are started by Zipher, with credentials you issued and can revoke.
+
+The numbers on the arrows match the rows of the data flows table below.
+
+## Data flows
+
+| # | Flow | Initiated by | Protocol | Authentication |
+| --- | --- | --- | --- | --- |
+| 1 | Collector sends metrics and receives autoscaling decisions | Your cluster | HTTPS, port 443, TLS 1.2 or later | Workspace API key, read from your `zipher` secret scope |
+| 2 | Zipher reads metadata and applies configurations through the Databricks API | Zipher, from static IP addresses | HTTPS, port 443 | OAuth with the service principal you created |
+| 3 | Zipher reads system tables | Zipher, through a SQL warehouse in your workspace | HTTPS, port 443 | The same service principal |
+| 4 | Zipher reads cloud billing exports (optional) | Zipher | HTTPS, port 443 | AWS: an IAM role you create. Azure: a service principal you create. |
+| 5 | Your orchestrator asks for a cluster configuration (SDK jobs only) | Your orchestrator | HTTPS, port 443 | Workspace API key |
+| 6 | Your team uses the Portal and the Zipher API | Your users and scripts | HTTPS, port 443 | Single sign-on or email and password for the Portal. Personal or service API keys for the API. |
+
+Zipher never opens a connection to a cluster. Flows 1 and 5 are outbound from your network.
+
+## What Zipher collects
+
+| Category | What it contains | Source |
+| --- | --- | --- |
+| Node utilization | CPU, memory, disk and network usage per node, and node counts | Collector |
+| Spark execution metrics | Applications, jobs, stages, tasks and executors as shown in the Spark UI: durations, input and output sizes, shuffle, spill, and failures | Collector |
+| Spark SQL execution details | For each SQL execution, the description and the physical plan text as shown in the Spark UI, truncated to 32 KB. Plan text can include table and column names and literal values used in filters. | Collector |
+| Driver logs | The Spark driver's log4j log files. Zipher uses them to classify failures and to track streaming batch progress. They contain whatever your code and libraries write to the log. | Collector |
+| Process information | For the largest processes on each node: CPU, memory and I/O, and the start of the command line | Collector |
+| Cluster events | Start, resize, spot loss and termination events | Databricks API |
+| Job and cluster metadata | Job definitions, cluster configurations, run history and results, job permissions lists | Databricks API |
+| Usage and billing | DBU usage, list and account prices, node timelines, job and pipeline run timelines, and SQL query history for warehouses you enable | System tables |
+| Cloud cost (optional) | Cost and usage line items for Databricks-tagged resources | AWS or Azure cost export |
+
+The Spark SQL details, driver logs and process information rows can carry text that your code produced. Each of these can be switched off for your workspace: ask Zipher before installation. Which categories are on by default in production: *Requires confirmation.*
+
+## What Zipher does not access
+
+- The contents of your tables, files or query results. Zipher holds no grants on your catalogs, schemas, storage or external locations.
+- Your notebooks and source code, with one exception: serverless offloading reads the notebooks of the tasks it moves ([Serverless offloading](/guides/serverless-offloading)).
+- Your secrets, other than the `zipher` scope it manages.
+- Your users and groups. Zipher makes no identity management calls.
+- Jobs, clusters and warehouses you have not granted to the `zipher` group.
+
+## The Collector on your clusters
+
+- **What it is.** A Python process started by the init script on each node. On the driver it collects metrics and, when the workload is active, runs the Zipher autoscaler.
+- **Lifetime.** It starts with the cluster and ends with it. Nothing persists on your infrastructure.
+- **Isolation.** It runs as a dedicated operating system user named `zipher`, not as root and not as the user your Spark code runs as.
+- **Failure behavior.** The init script always exits successfully and does its work in the background, so a Collector problem cannot delay or fail cluster start. If the Collector stops, the run continues, and cluster scaling falls back to Databricks autoscaling within your configured limits.
+- **What it installs.** A small set of Python packages in its own virtual environment, and system monitoring packages. On clusters where the Zipher autoscaler is active it also installs networking tools, which it uses to drain an executor cleanly before removing a worker.
+- **How it resizes.** It calls the Databricks cluster resize API as Zipher's service principal, within the minimum and maximum worker count set for the workload.
+
+## Credentials
+
+| Credential | Where it is stored | Who can revoke it |
+| --- | --- | --- |
+| Service principal OAuth secret | Encrypted in AWS Secrets Manager in Zipher's account | You: delete the secret or the service principal in Databricks. Tokens already issued expire within one hour. |
+| Workspace API key (Collector and SDK) | Your `zipher` secret scope. Clusters receive it as a secret reference, so Databricks redacts it from logs and the UI. | Zipher, on request. Deleting the secret from the scope stops the Collector at the next cluster start. |
+| AWS role or Azure service principal for billing | In your cloud account | You: delete the role, the stack or the service principal |
+| Portal API keys | Created by your users in the Portal | The key's owner or an admin |
+
+OAuth with a service principal is the recommended method. Personal access tokens are supported for workspaces that cannot use OAuth.
+
+## Encryption, hosting and retention
+
+| Topic | Detail |
+| --- | --- |
+| In transit | TLS on every connection |
+| At rest | AWS-managed encryption for stored data. Credentials are held in AWS Secrets Manager. |
+| Hosting | AWS, in the United States (us-east-1) by default. Regional deployments exist in the EU (Ireland) and India (Mumbai). |
+| Tenant separation | Every record is keyed to your workspace and account. The Portal and API enforce account boundaries on every request. |
+| Retention | Zipher keeps only the data needed to operate the service. Retention periods per data category and deletion on request: *Requires confirmation.* |
+| Compliance | SOC 2 Type II, renewed annually. Ask your Zipher contact for the current report. |
+
+## Controls you keep
+
+| You want to | Do this | Effect |
+| --- | --- | --- |
+| Stop optimization on one workload | Disable it in the Portal, by tag or by API | The workload runs on your configuration from its next run |
+| Stop optimization on a whole workspace | Call the *disable all jobs* API, or ask Zipher | Every job returns to your configuration |
+| Limit what Zipher may choose | Use cluster policies | Zipher's configurations stay inside the policy |
+| See what Zipher did | Portal audit log, the audit log API, and your Databricks audit log filtered by the service principal | Every settings change with the user and time |
+| Cut off access completely | Delete the service principal or its OAuth secret | Zipher can no longer call your workspace |
+
+## Keeping credentials in your own account
+
+For organizations that do not allow a vendor to hold workspace credentials, Zipher offers a gateway that you deploy in your own cloud account. The service principal's secret stays in your AWS Secrets Manager or Azure Key Vault. Zipher sends each API request to the gateway, and the gateway forwards only operations on a fixed allowlist.
+
+| Aspect | Standard setup | Gateway setup |
+| --- | --- | --- |
+| Where the Databricks credentials live | Zipher's AWS Secrets Manager | Your secrets manager |
+| What Zipher can call | The operations in [Permissions](/installation/permissions) | A narrower allowlist enforced in your account. Job updates are limited to cluster settings. |
+| What you deploy | Nothing | AWS: a Lambda function, an API endpoint and a queue, from a CloudFormation template. Azure: a Function App, Key Vault and API Management, from a Bicep template. |
+| Features not available | None | SQL warehouse optimization, all-purpose cluster optimization, pipelines and serverless offloading |
+
+Private connectivity (AWS PrivateLink, Azure Private Link) is available for workspaces with no public endpoint. Ask your Zipher contact about either option.

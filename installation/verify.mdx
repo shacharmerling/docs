@@ -1,0 +1,84 @@
+---
+title: "Verifying the installation"
+description: "Checks that confirm Zipher is installed correctly and ready to optimize."
+---
+
+Work through the checks in order. Each one names where to look and what a correct result looks like. If a check fails, [Troubleshooting](/installation/troubleshooting) lists the likely causes.
+
+## Check 1. Workspace assets exist
+
+Run these with the Databricks CLI as a workspace admin.
+
+```bash
+databricks secrets list-acls zipher
+databricks secrets list-secrets zipher
+databricks workspace list /zipher_script
+```
+
+| Command | Expected result |
+| --- | --- |
+| `list-acls` | `zipher` with `MANAGE` and `users` with `READ` |
+| `list-secrets` | A key named `zipher_api_key_v2`, present after Zipher completes [step 6](/installation/install#step-6-zipher-connects-the-workspace) |
+| `workspace list` | A file named `install.sh`, present after Zipher completes [step 6](/installation/install#step-6-zipher-connects-the-workspace) |
+
+## Check 2. The workspace is connected
+
+Sign in to the Zipher Portal.
+
+- [ ] Your workspace appears in the workspace selector.
+- [ ] The **All Workloads** page lists your jobs, with run history going back up to 60 days.
+- [ ] Jobs you granted `CAN_MANAGE` on can be enabled. Jobs with `CAN_VIEW` only are listed but cannot be enabled.
+
+A newly connected workspace can take up to an hour to appear, and history fills in over the first day.
+
+## Check 3. System tables are readable
+
+Run this in a SQL editor as a metastore admin, once per system schema you granted:
+
+```sql
+SHOW GRANTS `<application-id>` ON SCHEMA system.billing;
+```
+
+Expected: `USE SCHEMA` on the schema, and `SELECT` on the tables from [step 3](/installation/install#step-3-grant-system-tables-access-recommended). In the Portal, Databricks cost for recent runs appears without an asterisk once billing records have been collected.
+
+## Check 4. The Collector runs on an installed job
+
+Enable one job in Passive Learning mode and let it run once, or trigger it. Then check three places.
+
+| Where | What to look for |
+| --- | --- |
+| Databricks, the run's cluster configuration | The init script `/zipher_script/install.sh` (or your volume path), the tags `zipher` and `zipher_v2`, and environment variables beginning with `ZIPHER_` |
+| Databricks, the cluster's event log | An *init scripts finished* event with no error |
+| Zipher Portal, the run's page | CPU, memory and node count charts for the run. They appear within minutes of the run ending. |
+
+In the workloads list the job shows the status **Passive Learning**.
+
+## Check 5. Your job definition is intact
+
+After the run, open the job in Databricks or run your usual `terraform plan` or `databricks bundle validate`. The job's cluster definition matches what you deployed.
+
+## Check 6. Active optimization applies
+
+Switch the job to Active optimization and let it run.
+
+- [ ] The workloads list shows the status **Active**.
+- [ ] The run's page in the Portal shows the configuration Zipher chose next to your original one.
+- [ ] The cluster's event log shows resize events during the run, if the Zipher autoscaler is managing the cluster.
+- [ ] The job's Zipher settings in the Portal match what you set, including optimization preference and skip runs.
+
+## Check 7. Workload-specific checks
+
+| Workload | Check | Expected result |
+| --- | --- | --- |
+| SDK jobs | Call `update_existing_conf` from a Python shell with a test `job_id` | The call returns a cluster configuration. After the first submitted run, the workload appears in the Portal with run type *SDK*. |
+| Serverless offloading | Open the job in Databricks after Zipher enables offloading | A job cluster with the key `zipher_offload_cluster`, and the eligible tasks assigned to it. The first run succeeds and reaches its data sources. |
+| SQL warehouses | Enable one warehouse in the Portal | Status **Active**. The warehouse's size and cluster limits change at the scheduled times, and the changes appear in the Databricks warehouse event history under Zipher's service principal. |
+| All-purpose clusters | Restart the cluster in the agreed window | The cluster's configuration includes the Zipher init script, and utilization appears in the Portal. |
+| Cloud billing | Wait two to three days after [step 9](/installation/install#step-9-connect-cloud-billing-data-optional) | Cloud cost on run pages appears without an asterisk. AWS cost reports arrive with a delay of up to three days. |
+
+## Installation is complete when
+
+- [ ] Checks 1 to 5 pass for at least one job.
+- [ ] Every workload in your first batch shows **Passive Learning** or **Active**.
+- [ ] At least one admin and one editor on your team can sign in to the Portal.
+- [ ] You know how to disable a workload ([Managing Zipher](/guides/managing-zipher)).

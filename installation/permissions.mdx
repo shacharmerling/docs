@@ -1,0 +1,81 @@
+---
+title: "Permissions"
+description: "Every permission Zipher asks for, why it is needed, and what it does not allow."
+---
+
+Zipher asks for permissions on the workloads it optimizes and on three small assets of its own. It does not ask for workspace admin, account admin, or access to your data.
+
+Every permission below is granted to the `zipher` group or to Zipher's service principal, both of which you own. Removing a grant ends Zipher's access to that object. Deleting the service principal ends all access.
+
+## Required
+
+| Permission | On | Why Zipher needs it | What it does not allow |
+| --- | --- | --- | --- |
+| *Workspace access* entitlement | Service principal | To call the Databricks API at all | Access to any object not granted below |
+| `CAN_MANAGE` | Each job or pipeline to optimize | To read the job's settings and runs, apply a cluster configuration before a run and restore yours afterwards | Any access to jobs you did not grant |
+| `CAN_MANAGE` | Workspace directory `/zipher_script` | To upload the Collector init script and keep it current | Access to any other directory or notebook |
+| `MANAGE` | Secret scope `zipher` | To store and rotate the workspace's Zipher API key | Access to any other secret scope |
+| `CAN_READ` for `users` | Workspace directory `/zipher_script` | So clusters, which run under your identities, can read the init script | This grant is to your users, not to Zipher |
+| `READ` for `users` | Secret scope `zipher` | So clusters can resolve the Zipher API key reference at start | This grant is to your users, not to Zipher |
+
+Databricks does not offer a job permission between `CAN_MANAGE_RUN` and `CAN_MANAGE` that allows editing a job's cluster settings. `CAN_MANAGE` is therefore the lowest level that works. Zipher uses it only for the operations listed under *Databricks API operations* below.
+
+## Recommended
+
+| Permission | On | Why | If you skip it |
+| --- | --- | --- | --- |
+| `USE CATALOG`, `USE SCHEMA`, `SELECT` | The system tables in [step 3](/installation/install#step-3-grant-system-tables-access-recommended) | Actual Databricks billing and compute timelines | Databricks cost is estimated from list prices, and SQL warehouses and serverless workloads cannot be optimized |
+| *Databricks SQL access* entitlement | Service principal | To query the system tables through a SQL warehouse | Same as above |
+| *Unrestricted cluster creation* entitlement, or `CAN_MANAGE` on a warehouse you provide | Service principal, or one SQL warehouse | Gives Zipher a warehouse to run its system table queries on | Same as above |
+| `CAN_VIEW` | Jobs you do not plan to optimize yet | The Portal shows cost and run history for the whole workspace, which helps you choose what to enable next | The Portal lists only the jobs Zipher can see |
+
+## Workload-specific
+
+| Permission | On | Needed for |
+| --- | --- | --- |
+| `CAN_MANAGE` | Each SQL warehouse to optimize | SQL warehouses |
+| `CAN_MANAGE` | Each all-purpose cluster to optimize | All-purpose clusters |
+| `CAN_READ` | Notebooks run by the tasks to offload | Serverless offloading ([Serverless offloading](/guides/serverless-offloading)) |
+| Cluster creation for the job's run-as identity | Workspace entitlement or a cluster policy | Serverless offloading ([Serverless offloading](/guides/serverless-offloading)) |
+| `USE CATALOG`, `USE SCHEMA`, `READ VOLUME`, `WRITE VOLUME` | The init script volume | Clusters in Standard access mode ([step 2](/installation/install#step-2-add-a-unity-catalog-volume-for-the-init-script-standard-access-mode-only)) |
+| *Allow pool creation* entitlement (`allow-instance-pool-create`) | Service principal or the `zipher` group | Only when Zipher's configuration for your workloads uses instance pools. Zipher tells you if this applies. |
+
+## Cloud billing data (optional)
+
+**AWS.** The CloudFormation stack in [step 9](/installation/install#step-9-connect-cloud-billing-data-optional) creates the role `ZipherCloudRole`. Its trust policy allows Zipher's AWS account (`654654289188`) to assume it. The role has no access to your compute, your data buckets or your network.
+
+| Permissions | Resource | Why |
+| --- | --- | --- |
+| `s3:GetObject`, `s3:ListBucket`, `s3:GetBucketAcl` | Only the bucket the stack creates | Read the cost export files |
+| `bcm-data-exports:CreateExport`, `ListExports`, `GetExport`, `UpdateExport`, `DeleteExport`; `cur:PutReportDefinition`; `s3:GetBucketLocation` | Account | Create and maintain one daily Cost and Usage Report export into that bucket |
+| `ce:GetCostAndUsage`, `GetCostAndUsageWithResources`, `GetDimensionValues`, `GetTags`, `ListCostAllocationTags` | Account | Read cost by cluster through Cost Explorer |
+| `ce:UpdateCostAllocationTagsStatus`, `ce:StartCostAllocationTagBackfill` | Account | Activate the Databricks cost allocation tags (such as `ClusterId`, `JobId` and `RunName`), so cost can be attributed to clusters |
+
+The last row lets Zipher change which cost allocation tags are active in your billing settings. If you prefer to activate the tags yourself, ask Zipher for the template without those two actions.
+
+**Azure.** The Terraform module in [step 9](/installation/install#step-9-connect-cloud-billing-data-optional) creates a service principal with one role assignment.
+
+| Role | Scope | Why |
+| --- | --- | --- |
+| Storage Blob Data Contributor | Only the cost export container | Read the daily cost export files. {/* TODO: requires confirmation: whether a read-only role is sufficient */} |
+| Reader (off by default) | Subscription | Optional. Lets Zipher read VM quota and usage. |
+
+## Databricks API operations
+
+This is the full set of Databricks API operations Zipher's service principal calls. Your security team can check it against the workspace audit log.
+
+| Service | Read | Write |
+| --- | --- | --- |
+| Jobs | List and get jobs, list and get runs, get run output, get permissions | Update job cluster settings; reset a job (only when adding or removing an offload cluster); cancel, repair or start a run |
+| Clusters | List, get, events, node types, zones | Resize (autoscaling); edit, start and terminate (all-purpose clusters only) |
+| Pipelines | Get, list, updates, events | Update pipeline cluster settings |
+| SQL warehouses | List, get, query history | Edit size, cluster count and auto stop. Create, start, stop and delete Zipher's own `z-<id>` warehouse |
+| Instance pools and cluster policies | List, get | None |
+| Libraries | Cluster library status | None |
+| Workspace files | Get status and list; export a notebook (serverless offloading only) | Create the `/zipher_script` directory and upload the init script |
+| Unity Catalog volumes | Get metadata | Upload the init script (Standard access mode only) |
+| Secrets | Check that the Zipher API key exists | Write the Zipher API key to the `zipher` scope |
+| SQL | `SELECT` on the system tables in [step 3](/installation/install#step-3-grant-system-tables-access-recommended) | None |
+| Identity | Current user | None |
+
+Zipher does not call identity management (SCIM), permission-setting, account-level, DBFS or global init script APIs.

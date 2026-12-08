@@ -1,0 +1,236 @@
+---
+title: "Installation"
+description: "The ten installation steps, who performs each one, and which are optional."
+---
+
+Installation has ten steps. Most are yours. Zipher performs step 6 and starts [step 7](#step-7-open-the-zipher-portal-to-your-team). Steps 2 and 4 apply only to some workspaces, and [step 9](#step-9-connect-cloud-billing-data-optional) is optional. Steps 1 to 5 fit in one session.
+
+| # | Step | Who | Required |
+| --- | --- | --- | --- |
+| 1 | Create the Zipher identity and workspace assets | You | Yes |
+| 2 | Add a Unity Catalog volume for the init script | You | Only for clusters in Standard access mode |
+| 3 | Grant system tables access | You | Recommended. Required for SQL warehouses and serverless workloads |
+| 4 | Allow network traffic | You | Only if the workspace or clusters restrict traffic |
+| 5 | Send the connection details to Zipher | You | Yes |
+| 6 | Connect the workspace | Zipher | Yes |
+| 7 | Open the Zipher Portal to your team | Zipher, then you | Yes |
+| 8 | Install Zipher on workloads | You or Zipher | Yes |
+| 9 | Connect cloud billing data | You | Optional |
+| 10 | Switch workloads to Active optimization | You | Yes, when you are ready |
+
+## Step 1. Create the Zipher identity and workspace assets
+
+Zipher works through a dedicated service principal that you own and can revoke at any time. Next to it, Zipher needs three small assets in the workspace.
+
+| Asset | Name | Purpose |
+| --- | --- | --- |
+| Group | `zipher` | Holds the service principal. Permissions are granted to the group. |
+| Service principal | Your choice | The identity Zipher uses for Databricks API calls. |
+| Secret scope | `zipher` | Stores the Zipher API key that the Collector reads when a cluster starts. |
+| Workspace directory | `/zipher_script` | Stores the Collector init script. Zipher keeps the script up to date. |
+
+You can create them with one command or by hand. Both paths give the same result.
+
+### Option A: automated setup (recommended)
+
+Run the setup command from any machine with Python 3.9 or later, using workspace admin credentials. The credentials are used locally and are not sent to Zipher.
+
+```bash
+pip install zipher-sdk
+
+# Give Zipher access to specific jobs
+zipher setup --profile <admin-profile> --jobs-list 12345678,87654321
+
+# Or: give access to up to 50 jobs that ran in the last 7 days
+zipher setup --profile <admin-profile> --max-jobs 50
+```
+
+The command reads credentials from a `.databrickscfg` profile, from the environment variables `ZIPHER_DATABRICKS_HOST` with `ZIPHER_DATABRICKS_TOKEN` (or `ZIPHER_DATABRICKS_CLIENT_ID` and `ZIPHER_DATABRICKS_CLIENT_SECRET`), or from command-line arguments. It lists what it will create and asks for approval before it changes anything.
+
+| Option | Effect |
+| --- | --- |
+| `--jobs-list <ids>` | Grants access to the listed job IDs. |
+| `--max-jobs <n>` | Grants access to up to *n* jobs found in recent runs. |
+| `--days-back <n>` | How far back to look for recent runs. Default 7. |
+| `--readonly` | Grants `CAN_VIEW` in place of `CAN_MANAGE`. Use it for a savings estimate before you allow any change. |
+| `--existing-sp-id <application-id>` | Uses a service principal you already created. Its existing entitlements and roles are kept. |
+| `--pat` | Issues a personal access token in place of OAuth credentials. OAuth is recommended. |
+| `--skip-approval` | Skips the confirmation prompt, for use in scripts. |
+
+If `/zipher_script` already exists, the command adds Zipher's permissions to it and leaves yours in place. To undo everything the command created, run `zipher remove` ([Managing Zipher](/guides/managing-zipher)).
+
+### Option B: manual setup
+
+1. Create a workspace group named `zipher`.
+2. Create a service principal and add it to the `zipher` group. Note its application ID. Give it the *Workspace access* entitlement.
+3. Create the workspace directory `/zipher_script`. Grant `CAN_MANAGE` to the `zipher` group and `CAN_READ` to the `users` group.
+4. Create the secret scope and its access rules:
+
+```bash
+databricks secrets create-scope zipher
+databricks secrets put-acl zipher zipher MANAGE
+databricks secrets put-acl zipher users READ
+```
+
+5. Grant the `zipher` group `CAN_MANAGE` on each job or pipeline you want Zipher to optimize. Optionally grant `CAN_VIEW` on your other jobs, so the Portal shows the full picture of the workspace.
+6. Generate an OAuth secret for the service principal. Databricks shows the secret once, so copy it then.
+
+The `users` group needs read access to the directory and the scope because a cluster reads the init script and the Zipher API key with the permissions of the identity that owns or runs it, not with Zipher's.
+
+If your jobs are deployed by CI/CD, Terraform or Databricks Asset Bundles, add the `zipher` group's `CAN_MANAGE` permission to the job definitions in your code. Otherwise the next deployment removes it.
+
+## Step 2. Add a Unity Catalog volume for the init script (Standard access mode only)
+
+Clusters in Standard (shared) access mode cannot run init scripts from a workspace directory. For these clusters the script is stored in a Unity Catalog volume.
+
+1. Create a volume for the script, for example `<catalog>.<schema>.zipher_script`.
+2. Grant Zipher's service principal `USE CATALOG`, `USE SCHEMA`, `READ VOLUME` and `WRITE VOLUME`.
+3. Grant `READ VOLUME` to the users or groups that run the clusters.
+4. Ask a metastore admin to add the volume path to the init script allowlist.
+5. Tell Zipher the volume path.
+
+{/* TODO: requires confirmation: exact volume naming and grants */}
+
+## Step 3. Grant system tables access (recommended)
+
+System tables give Zipher your Databricks billing records and compute timelines. Zipher uses them to report cost from actual usage and to size configurations more accurately. They are required for SQL warehouses and serverless workloads, because those have no cluster for the Collector to run on.
+
+A metastore admin runs the grants below for the service principal's application ID. Unity Catalog grants cannot be given to the workspace-local `zipher` group.
+
+```sql
+GRANT USE CATALOG ON CATALOG system TO `<application-id>`;
+
+GRANT USE SCHEMA ON SCHEMA system.billing  TO `<application-id>`;
+GRANT USE SCHEMA ON SCHEMA system.compute  TO `<application-id>`;
+GRANT USE SCHEMA ON SCHEMA system.lakeflow TO `<application-id>`;
+
+GRANT SELECT ON TABLE system.billing.usage                   TO `<application-id>`;
+GRANT SELECT ON TABLE system.billing.list_prices             TO `<application-id>`;
+GRANT SELECT ON TABLE system.billing.account_prices          TO `<application-id>`;
+GRANT SELECT ON TABLE system.compute.node_timeline           TO `<application-id>`;
+GRANT SELECT ON TABLE system.lakeflow.jobs                   TO `<application-id>`;
+GRANT SELECT ON TABLE system.lakeflow.job_tasks              TO `<application-id>`;
+GRANT SELECT ON TABLE system.lakeflow.job_run_timeline       TO `<application-id>`;
+GRANT SELECT ON TABLE system.lakeflow.job_task_run_timeline  TO `<application-id>`;
+```
+
+Add these if you plan to optimize SQL warehouses or pipelines:
+
+```sql
+GRANT USE SCHEMA ON SCHEMA system.query TO `<application-id>`;
+GRANT SELECT ON TABLE system.query.history                     TO `<application-id>`;
+GRANT SELECT ON TABLE system.lakeflow.pipelines                TO `<application-id>`;
+GRANT SELECT ON TABLE system.lakeflow.pipeline_update_timeline TO `<application-id>`;
+```
+
+Zipher skips any table it cannot read and continues with the rest, so you can grant a subset. The system schemas must be enabled in your account, and system tables are regional: repeat the grants for each metastore.
+
+Zipher also needs a SQL warehouse to run these queries. Give the service principal the *Databricks SQL access* entitlement, then choose one option.
+
+| Option | What you do | Result |
+| --- | --- | --- |
+| Zipher creates the warehouse | Give the service principal the *Unrestricted cluster creation* entitlement. | Zipher creates one serverless warehouse of size 2X-Small, named `z-<id>`, limited to one cluster, with a 1-minute auto stop. |
+| You provide the warehouse | Create a 2X-Small warehouse with a short auto stop (10 minutes is enough). Grant the `zipher` group `CAN_MANAGE` on it and send Zipher the warehouse ID. | Zipher uses only that warehouse. |
+
+## Step 4. Allow network traffic (if restricted)
+
+Skip this step if your workspace has no IP access lists and your clusters have outbound internet access.
+
+- **Workspace IP access lists.** Add Zipher's static IP addresses, so the service principal's API calls are accepted.
+- **Cluster egress.** Allow outbound HTTPS from cluster nodes to `api.zipher.cloud`.
+- **Clusters without internet access.** Tell Zipher before installation. The Collector installs its dependencies at cluster start and needs an agreed path to do so.
+
+[Prerequisites](/installation/prerequisites) lists every connection. {/* TODO: requires confirmation: link to Security and privacy, which describes what travels over each connection, once it is published */}
+
+## Step 5. Send the connection details to Zipher
+
+Send the items below over the secure channel you agreed on. Do not send the OAuth secret by email or chat.
+
+| Item | Required | Notes |
+| --- | --- | --- |
+| Workspace URL | Yes | For example `https://<workspace>.cloud.databricks.com` |
+| Cloud provider | Yes | AWS or Azure |
+| Service principal application ID | Yes | The OAuth client ID |
+| Service principal OAuth secret | Yes | Note its expiry date. [Managing Zipher](/guides/managing-zipher) explains rotation. |
+| List of workloads to start with | Yes | Job IDs, pipeline IDs, cluster IDs or warehouse IDs |
+| SQL warehouse ID | If you chose to provide the warehouse in [step 3](#step-3-grant-system-tables-access-recommended) |  |
+| Unity Catalog volume path | If you completed [step 2](#step-2-add-a-unity-catalog-volume-for-the-init-script-standard-access-mode-only) |  |
+| Cloud account ID | If you plan to connect billing data | AWS account ID or Azure subscription |
+
+## Step 6. Zipher connects the workspace
+
+Zipher performs this step and confirms when it is done. No action is needed from you.
+
+- Verifies that the credentials work, and stores them encrypted.
+- Issues a Zipher API key for the workspace and writes it to the `zipher` secret scope.
+- Uploads the Collector init script to `/zipher_script/install.sh`.
+- Starts collecting job, run and cluster metadata, and loads the last 60 days of run history.
+
+Nothing on your workloads changes in this step.
+
+## Step 7. Open the Zipher Portal to your team
+
+Zipher invites your first administrator. That person signs in and invites everyone else from **Admin > Users > Invite Users**.
+
+| Role | Can do |
+| --- | --- |
+| Admin | Everything an editor can, plus manage users, roles and workspace-wide settings |
+| Editor | Enable, disable and configure workloads |
+| Viewer | View workloads, runs, costs and savings |
+
+Sign-in is by email and password or through your identity provider (SAML or OIDC, including Okta and Microsoft Entra ID). If you want single sign-on or directory sync, ask Zipher to enable it for your account.
+
+## Step 8. Install Zipher on workloads
+
+Installing means enabling Zipher for a workload. There are three ways to do it, and they can be mixed.
+
+| Method | How | Best for |
+| --- | --- | --- |
+| Zipher Portal | Select one or more workloads on the **All Workloads** page and enable Zipher. | Getting started, and bulk changes |
+| Job tag | Add the tag `zipher_enabled` with the value `true` to the Databricks job ([Configure jobs with tags](/guides/configure-with-tags)). | Teams that manage jobs as code |
+| Zipher API | `POST /workspaces/{workspace_id}/jobs/{job_id}/settings` with `{"enabled": true}` ([API reference](/api-reference/introduction)). | Automation |
+
+Start every workload in **Passive Learning** mode. In this mode Zipher keeps your compute configuration and only adds the Collector.
+
+What an installed job looks like:
+
+| Part of the job | Your definition | During a run with Zipher |
+| --- | --- | --- |
+| Init scripts | Yours | Yours, plus `/zipher_script/install.sh` |
+| Cluster tags | Yours | Yours, plus `zipher` and `zipher_v2` |
+| Environment variables | Yours | Yours, plus `ZIPHER_*` settings. The API key is a secret reference, never a plain value. |
+| Node types, workers, availability, Spark settings | Yours | Passive Learning: yours. Active optimization: chosen by Zipher within your cluster policy. |
+| Schedule, triggers, tasks, code, Git source, parameters | Yours | Never changed |
+
+Zipher applies its settings to the job's cluster definition shortly before a scheduled run, and puts your definition back once the cluster has started. Between runs the job in Databricks matches what you deployed, so Terraform and Asset Bundles do not report drift.
+
+[Workload support](/guides/workload-support) covers the workload types that need something more than this: runs submitted by an orchestrator, serverless jobs, SQL warehouses and all-purpose clusters.
+
+## Step 9. Connect cloud billing data (optional)
+
+With billing data connected, the Portal reports your actual cloud cost per cluster, including discounts and savings plans. Without it, cloud cost is estimated from list prices and marked with an asterisk. Many customers connect it after the evaluation.
+
+**AWS.** Zipher gives you a CloudFormation template. Deploy it in the AWS account that holds your Cost and Usage Reports:
+
+```bash
+aws cloudformation create-stack \
+  --stack-name ZipherCloudStack \
+  --template-body file://zipher_cloud_stack.yaml \
+  --capabilities CAPABILITY_NAMED_IAM
+```
+
+The stack creates an S3 bucket for a daily cost export (`zipher-cur-report-bucket-<account-id>`) and an IAM role named `ZipherCloudRole` that Zipher's AWS account can assume. [Permissions](/installation/permissions) lists the role's permissions. Send Zipher the role ARN. Ask Zipher for an external ID to add to the role's trust policy.
+
+**Azure.** Zipher gives you a Terraform module. It creates a service principal named `zipher-cloud`, a storage container named `cost-reports`, and a daily cost export into that container. Send Zipher the module's outputs: application ID, tenant ID and client secret. If the storage account has a firewall, allow Zipher's static IP addresses.
+
+## Step 10. Switch workloads to Active optimization
+
+When a workload has enough history, change its mode from Passive Learning to Active optimization in the Portal, with the job settings API, or in bulk. From the next run, Zipher applies its configuration and the Zipher autoscaler manages the cluster size.
+
+| Phase | Typical length | What you see |
+| --- | --- | --- |
+| Passive Learning | About 7 days for a job that runs daily | Runs and utilization metrics in the Portal. No change in cost or duration. |
+| Active optimization, first runs | 7 to 10 days | Zipher tries configurations and settles on one. Cost and duration can vary from run to run. |
+| Steady state | Ongoing | Stable configuration that adjusts as the workload changes. Savings reported in the Portal. |
+
+Jobs that run less often need proportionally longer. A typical evaluation takes about three weeks from installation to a results review.
