@@ -1,0 +1,38 @@
+---
+title: "Introduction"
+description: "Manage Zipher workspaces, jobs and cluster settings over REST."
+---
+
+The Zipher API lets you manage resources, automate workflows and read operational data from your own
+code. All endpoints are RESTful and return JSON.
+
+## Base URL
+
+```
+https://platform.zipher.cloud/v1
+```
+
+## Authentication
+
+Send your API key in the `X-API-Key` header. Create one on the **API Access** page; see
+[API keys](/guides/api-keys).
+
+```bash
+curl https://platform.zipher.cloud/v1/workspaces/<workspace_id>/jobs/<job_id>/settings \
+  -H "X-API-Key: <your_api_key>"
+```
+
+## Identifying jobs
+
+- For scheduled Databricks jobs, the job identifier is the numeric `job_id`.
+- For jobs triggered with the Zipher SDK, use the `job_name`, because Databricks assigns a new job ID
+  on each run.
+
+## Identifying clusters
+
+Cluster settings take the job identifier plus the `job_cluster_key` of a shared job cluster, or the
+`task_key` of a task's own cluster. A job with a single cluster needs neither.
+
+## Support
+
+Questions? Email [support@zipher.cloud](mailto:support@zipher.cloud).

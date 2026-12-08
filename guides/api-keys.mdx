@@ -1,0 +1,37 @@
+---
+title: "API keys"
+description: "Create, rotate and revoke keys for the Zipher API."
+---
+
+API keys authenticate calls to the [Zipher API](/api-reference/introduction). The **API Access** page
+is shown only when your account has API access.
+
+{/* TODO: how a customer gets API access turned on (contact support? plan?). */}
+
+## Key types
+
+| Type | Use it for |
+| --- | --- |
+| **User API Keys** | Your own scripts and tools. The key acts as you. |
+| **Service API Keys** | Automation that should not depend on one person's account. |
+
+{/* TODO: confirm who can create service keys (admins only?) and whether keys expire by default. */}
+
+## Create a key
+
+Open **API Access** and click **Generate API Key**. Copy the key when it is shown and store it
+somewhere safe.
+
+## Rotate or revoke a key
+
+Use **Rotate API Key** to replace a key with a new one, or **Revoke API Key** to stop it working.
+Each key's **Expires At** column shows when it stops working on its own.
+
+## Use a key
+
+Send the key in the `X-API-Key` header:
+
+```bash
+curl https://platform.zipher.cloud/v1/workspaces/<workspace_id>/jobs/<job_id>/settings \
+  -H "X-API-Key: <your_api_key>"
+```

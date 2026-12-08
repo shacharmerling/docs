@@ -1,0 +1,122 @@
+---
+title: "Configure jobs with tags"
+description: "Control Zipher job settings from the Databricks job definition."
+---
+
+You can control Zipher job settings with tags on a Databricks job. Add any of the tags below and Zipher
+applies the configuration automatically. Each setting is a separate tag; add only the ones you need.
+
+<Note>
+  Prefer code? The [API reference](/api-reference/introduction) manages the same settings over REST.
+</Note>
+
+## Quick start
+
+Enable Zipher on a job with a single tag:
+
+```json
+{ "zipher_enabled": "true" }
+```
+
+## Job tags
+
+### `zipher_enabled`
+
+Enables or disables Zipher optimization for the job.
+
+<ResponseField name="Values" type="true | false" />
+
+Removing the tag disables Zipher for the job.
+
+```json
+{ "zipher_enabled": "true" }
+```
+
+### `zipher_skip_rate`
+
+Skips every Nth run from Zipher optimization. `3` skips every third run.
+
+<ResponseField name="Values" type="integer, 2 or more" />
+
+```json
+{ "zipher_skip_rate": "3" }
+```
+
+### `zipher_optimization_preference`
+
+Sets the optimization preference Zipher balances toward.
+
+<ResponseField name="Values" type="cost | balanced | performance" />
+
+```json
+{ "zipher_optimization_preference": "cost" }
+```
+
+### `zipher_target_job_duration`
+
+Target job duration: a positive integer followed by one unit, `m` (minutes), `h` (hours) or `d` (days).
+For example `30m`, `2h` or `1d`.
+
+```json
+{ "zipher_target_job_duration": "60m" }
+```
+
+### `zipher_bct_monitoring`
+
+Batch completion time (BCT) monitoring for streaming jobs. The value is a list of `key=value` pairs
+joined by `+`.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean | Yes | | Whether batch completion time monitoring is enabled. |
+| `no_batch_threshold` | integer > 0 | No | `55` | Minutes without a batch before it counts as a missing batch. |
+| `max_healthy_batch_duration` | integer > 0 | No | `900000` | Longest healthy batch duration, in milliseconds. |
+| `batch_duration_violation_limit` | integer > 0 | No | `4` | Number of long batches before Zipher acts. |
+
+```json
+{ "zipher_bct_monitoring": "enabled=true+no_batch_threshold=55+max_healthy_batch_duration=900000+batch_duration_violation_limit=4" }
+```
+
+## Full example
+
+All job tags on one job:
+
+```json
+{
+  "zipher_enabled": "true",
+  "zipher_skip_rate": "3",
+  "zipher_optimization_preference": "cost",
+  "zipher_bct_monitoring": "enabled=true+no_batch_threshold=55+max_healthy_batch_duration=900000+batch_duration_violation_limit=4",
+  "zipher_target_job_duration": "60m"
+}
+```
+
+## Cluster tags
+
+{/* In the portal this section shows only for accounts with the cluster target duration flag.
+     Decide whether it belongs in the public docs before publishing. */}
+
+Some settings apply to a single cluster of a job. Set them in the cluster's `custom_tags`: a job
+cluster under `job_clusters`, or a task's own `new_cluster`. Zipher must be enabled on the job.
+All-purpose clusters are not supported.
+
+### `zipher_target_duration_preference`
+
+Target duration (SLA) of one cluster. Zipher alerts when the cluster runs longer. Same format as
+`zipher_target_job_duration`, for example `45m`, `2h` or `1d`. The long form
+`job_duration_value=45+job_duration_unit=minutes` is also accepted.
+
+```json
+{
+  "job_clusters": [
+    {
+      "job_cluster_key": "etl",
+      "new_cluster": {
+        "custom_tags": {
+          "zipher_target_duration_preference": "45m"
+        }
+      }
+    }
+  ]
+}
+```
