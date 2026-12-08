@@ -1,0 +1,1795 @@
+openapi: 3.1.0
+info:
+  title: Zipher API Reference
+  description: "The Zipher API enables developers to securely integrate with the Zipher\
+    \ platform.\n    Use this API to manage resources, automate workflows, and retrieve\
+    \ operational\n    data programmatically.\n\n\nAll endpoints are RESTful and return\
+    \ JSON responses. Authentication is performed\n    using an API key provided in\
+    \ the `X-API-Key` header.\n\n\nTo get started, obtain your API credentials \n\
+    \    from the Zipher Portal and explore the endpoints below.\n\n\nFor any questions,\
+    \ contact us at \n    [support@zipher.cloud](mailto:support@zipher.cloud)."
+  version: '1.0'
+servers:
+- url: https://platform.zipher.cloud/v1
+paths:
+  /workspaces/{workspace_id}/databricks-token:
+    post:
+      tags:
+      - Workspaces
+      summary: Update Databricks token
+      description: Refreshes the Databricks OAuth credentials for a workspace to grant
+        Zipher access. Admin role required.
+      operationId: post_databricks_token_workspaces__workspace_id__databricks_token_post
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                client_id:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                  examples:
+                  - <your client id>
+                client_secret:
+                  type: string
+                  examples:
+                  - <your client secret>
+              type: object
+              required:
+              - client_secret
+      responses:
+        '200':
+          description: Token updated successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  message:
+                    type: string
+                type: object
+                required:
+                - message
+              example:
+                message: Databricks token updated successfully
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Workspace credentials not found
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Workspace credentials not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+  /workspaces/{workspace_id}/audit-logs:
+    get:
+      tags:
+      - Workspaces
+      summary: List workspace audit logs
+      description: Returns a paginated list of audit log events for the workspace,
+        sorted by event time descending.
+      operationId: get_workspace_audit_logs_workspaces__workspace_id__audit_logs_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                properties:
+                  audit_logs:
+                    items:
+                      properties:
+                        event:
+                          type: string
+                        time:
+                          type: string
+                          format: date-time
+                        payload:
+                          items:
+                            properties:
+                              field:
+                                type: string
+                              new_value:
+                                type: string
+                              old_value:
+                                type: string
+                                default: '-'
+                            type: object
+                            required:
+                            - field
+                            - new_value
+                          type: array
+                          default: []
+                        entity:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        performed_by:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      type: object
+                      required:
+                      - event
+                      - time
+                    type: array
+                  pagination:
+                    properties:
+                      total_records:
+                        type: integer
+                        description: Total number of records matching the query
+                        examples:
+                        - 1500
+                      current_page:
+                        type: integer
+                        description: Current page number (1-based)
+                        examples:
+                        - 1
+                      num_results:
+                        type: integer
+                        description: Number of records returned in this page
+                        examples:
+                        - 100
+                      next:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: Query string for the next page, or null if on
+                          the last page
+                        examples:
+                        - page=2&page_size=100&start_time_from=2024-01-01T00:00:00
+                      prev:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: Query string for the previous page, or null if
+                          on the first page
+                        examples:
+                        - null
+                    type: object
+                    required:
+                    - total_records
+                    - current_page
+                    - num_results
+                type: object
+                required:
+                - audit_logs
+                - pagination
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Workspace not found
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Workspace not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+  /workspaces/{workspace_id}/disable-all-jobs:
+    post:
+      tags:
+      - Workspaces
+      summary: Disable all jobs
+      description: Disables Zipher optimization for all jobs in the workspace. Admin
+        role required.
+      operationId: post_disable_all_jobs_workspaces__workspace_id__disable_all_jobs_post
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: All jobs disabled successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  message:
+                    type: string
+                type: object
+                required:
+                - message
+              example:
+                message: All jobs disabled successfully
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Workspace not found
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Workspace not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+  /workspaces/{workspace_id}/jobs/{job_id}/runs:
+    get:
+      tags:
+      - Jobs
+      summary: List job runs
+      description: Returns a paginated list of runs for a specific Databricks job
+        within a workspace. Results are sorted by start time descending. Use `start_time_from`
+        and `start_time_to` to narrow the time range, and `page` / `page_size` to
+        paginate through results.
+      operationId: get_job_runs_workspaces__workspace_id__jobs__job_id__runs_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: start_time_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+      - name: start_time_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 500
+            minimum: 1
+          - type: 'null'
+      responses:
+        '200':
+          description: List of job runs
+          content:
+            application/json:
+              schema:
+                properties:
+                  job_runs:
+                    items:
+                      properties:
+                        run_id:
+                          type: string
+                          description: Databricks identifier for this job run
+                          examples:
+                          - '123456789'
+                        job_id:
+                          type: string
+                          description: Databricks job ID
+                          examples:
+                          - '987654321'
+                        cluster_id:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: Databricks cluster ID used for this run
+                          examples:
+                          - 0101-123456-abc12345
+                        cluster_name:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: Job cluster key as defined in the Databricks
+                            job configuration
+                          examples:
+                          - my-job-cluster
+                        start_timestamp:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: Run start time in ISO 8601 format
+                          examples:
+                          - '2024-01-15T08:30:00'
+                        duration_seconds:
+                          anyOf:
+                          - type: integer
+                            minimum: 0.0
+                          - type: 'null'
+                          description: Total run duration in seconds
+                          examples:
+                          - 342
+                        driver_node:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: Instance type used for the driver node
+                          examples:
+                          - i3.xlarge
+                        worker_node:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: Instance type used for worker nodes
+                          examples:
+                          - i3.2xlarge
+                        ebs_volume:
+                          anyOf:
+                          - properties:
+                              iops:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0.0
+                                - type: 'null'
+                                description: Provisioned IOPS for the EBS volume
+                                examples:
+                                - 3000
+                              size:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0.0
+                                - type: 'null'
+                                description: EBS volume size in GB
+                                examples:
+                                - 100
+                              count:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0.0
+                                - type: 'null'
+                                description: Number of EBS volumes attached per node
+                                examples:
+                                - 1
+                              throughput:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0.0
+                                - type: 'null'
+                                description: EBS volume throughput in MiB/s
+                                examples:
+                                - 125
+                            type: object
+                          - type: 'null'
+                          description: EBS volume configuration attached to each node
+                        min_nodes:
+                          anyOf:
+                          - type: integer
+                            minimum: 0.0
+                          - type: 'null'
+                          description: Minimum number of worker nodes configured for
+                            the cluster
+                          examples:
+                          - 2
+                        max_nodes:
+                          anyOf:
+                          - type: integer
+                            minimum: 0.0
+                          - type: 'null'
+                          description: Maximum number of worker nodes configured for
+                            the cluster
+                          examples:
+                          - 10
+                        num_lost_nodes:
+                          anyOf:
+                          - type: integer
+                            minimum: 0.0
+                          - type: 'null'
+                          description: Number of worker nodes lost (spot interruptions)
+                            during the run
+                          examples:
+                          - 0
+                        used_nodes:
+                          anyOf:
+                          - type: integer
+                            minimum: 0.0
+                          - type: 'null'
+                          description: Peak number of worker nodes used during the
+                            run
+                          examples:
+                          - 5
+                        run_status:
+                          anyOf:
+                          - type: string
+                            enum:
+                            - CANCELED
+                            - EXCLUDED
+                            - FAILED
+                            - MAXIMUM_CONCURRENT_RUNS_REACHED
+                            - SUCCESS
+                            - SUCCESS_WITH_FAILURES
+                            - TIMEDOUT
+                            - UPSTREAM_CANCELED
+                            - UPSTREAM_FAILED
+                          - type: 'null'
+                          description: Databricks run result state
+                          examples:
+                          - SUCCESS
+                        zipher_status:
+                          anyOf:
+                          - type: boolean
+                          - type: 'null'
+                          description: Whether the cluster was tagged for Zipher optimization
+                          examples:
+                          - true
+                      type: object
+                      required:
+                      - run_id
+                      - job_id
+                    type: array
+                  pagination:
+                    properties:
+                      total_records:
+                        type: integer
+                        description: Total number of records matching the query
+                        examples:
+                        - 1500
+                      current_page:
+                        type: integer
+                        description: Current page number (1-based)
+                        examples:
+                        - 1
+                      num_results:
+                        type: integer
+                        description: Number of records returned in this page
+                        examples:
+                        - 100
+                      next:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: Query string for the next page, or null if on
+                          the last page
+                        examples:
+                        - page=2&page_size=100&start_time_from=2024-01-01T00:00:00
+                      prev:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: Query string for the previous page, or null if
+                          on the first page
+                        examples:
+                        - null
+                    type: object
+                    required:
+                    - total_records
+                    - current_page
+                    - num_results
+                type: object
+                required:
+                - job_runs
+                - pagination
+              example:
+                job_runs:
+                - run_id: '123456789'
+                  job_id: '987654321'
+                  cluster_id: 0101-123456-abc12345
+                  cluster_name: my-job-cluster
+                  start_timestamp: '2024-01-15T08:30:00'
+                  duration_seconds: 342
+                  driver_node: i3.xlarge
+                  worker_node: i3.2xlarge
+                  ebs_volume:
+                    iops: 3000
+                    size: 100
+                    count: 1
+                    throughput: 125
+                  min_nodes: 2
+                  max_nodes: 10
+                  num_lost_nodes: 0
+                  used_nodes: 5
+                  run_status: SUCCESS
+                  zipher_status: true
+                pagination:
+                  total_records: 1500
+                  current_page: 1
+                  num_results: 1
+                  next: page=2&page_size=100&start_time_from=2024-01-01T00:00:00
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: invalid date format, expected %Y-%m-%dT%H:%M:%S
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+  /workspaces/{workspace_id}/jobs/{job_id}/settings:
+    get:
+      tags:
+      - Jobs
+      summary: Get job settings
+      description: Retrieve the current Zipher configuration for a specific Databricks
+        job.
+      operationId: get_job_settings_workspaces__workspace_id__jobs__job_id__settings_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                properties:
+                  enabled:
+                    anyOf:
+                    - type: boolean
+                    - type: 'null'
+                    description: Whether Zipher optimization is enabled for this job
+                    examples:
+                    - true
+                  skip_rate:
+                    anyOf:
+                    - type: integer
+                      minimum: 2.0
+                    - type: 'null'
+                    description: 'Job-level skip settings: the skip frequency for
+                      Zipher optimization (e.g., 3 = skip every 3rd run). If not set,
+                      the workspace or account-level skip settings will apply, unless
+                      disable_zipher_skips is enabled for the job.'
+                    examples:
+                    - 3
+                  disable_zipher_skip:
+                    anyOf:
+                    - type: boolean
+                    - type: 'null'
+                    description: When true, all skip rate logic is bypassed for this
+                      job — both the job-level zipher_skip_rate and any inherited
+                      workspace/account rate. The job-level zipher_skip_rate is preserved
+                      in storage and will take effect again if this flag is cleared.
+                    examples:
+                    - true
+                  skip_interval:
+                    anyOf:
+                    - type: integer
+                      maximum: 999.0
+                      minimum: 1.0
+                    - type: 'null'
+                    description: 'Job-level time-based skip settings: how many `skip_unit`s
+                      pass between skips. Each skip lasts exactly one `skip_unit`,
+                      so an interval of 1 skips continuously from the anchor on. Mutually
+                      exclusive with `skip_rate`: setting a schedule clears the every-Nth-run
+                      rate, and setting a rate clears the schedule. All three schedule
+                      fields must be supplied together.'
+                    examples:
+                    - 12
+                  skip_unit:
+                    anyOf:
+                    - type: string
+                      enum:
+                      - hour
+                      - day
+                    - type: 'null'
+                    description: The unit sizing both the skip interval and the skip
+                      itself.
+                    examples:
+                    - hour
+                  skip_anchor:
+                    anyOf:
+                    - type: string
+                    - type: 'null'
+                    description: UTC timestamp the skip schedule is anchored to; skips
+                      fall on anchor + k*interval. A past anchor is valid — the next
+                      skip is the first future multiple. Accepts a date ('2026-08-27')
+                      or an ISO timestamp ('2026-08-27T02:00'); a value with no offset
+                      is read as UTC.
+                    examples:
+                    - 2026-08-27T02:00
+                  optimization_preference:
+                    anyOf:
+                    - type: string
+                      enum:
+                      - cost
+                      - balanced
+                      - performance
+                    - type: 'null'
+                    description: Optimization preference
+                    examples:
+                    - cost
+                  passive_only:
+                    anyOf:
+                    - type: boolean
+                    - type: 'null'
+                    description: 'When true, the job runs in passive learning mode:
+                      Zipher keeps observing and learning from every run but applies
+                      no configuration changes. The rest of the configuration is still
+                      stored and takes effect as soon as passive mode is turned off.'
+                    examples:
+                    - true
+                  bct_monitoring:
+                    anyOf:
+                    - properties:
+                        enabled:
+                          type: boolean
+                          description: Whether batch completion time monitoring is
+                            enabled
+                        no_batch_threshold:
+                          anyOf:
+                          - type: integer
+                            exclusiveMinimum: 0.0
+                          - type: 'null'
+                          description: Minimum minutes between batches before flagging
+                            a missing batch
+                          examples:
+                          - 55
+                        max_healthy_batch_duration:
+                          anyOf:
+                          - type: integer
+                            exclusiveMinimum: 0.0
+                          - type: 'null'
+                          description: Maximum healthy batch duration in milliseconds
+                          examples:
+                          - 900000
+                        batch_duration_violation_limit:
+                          anyOf:
+                          - type: integer
+                            exclusiveMinimum: 0.0
+                          - type: 'null'
+                          description: Number of long batches before triggering an
+                            alert
+                          examples:
+                          - 4
+                      type: object
+                      required:
+                      - enabled
+                    - type: 'null'
+                    description: Batch completion time monitoring settings
+                  target_job_duration:
+                    anyOf:
+                    - type: string
+                    - type: 'null'
+                    description: 'Target job duration, expressed as a positive integer
+                      followed by a single unit suffix: ''m'' (minutes), ''h'' (hours),
+                      or ''d'' (days). For example ''30m'', ''2h'', or ''1d''.'
+                    examples:
+                    - 30m
+                    - 2h
+                    - 1d
+                type: object
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Job not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+    post:
+      tags:
+      - Jobs
+      summary: Update job settings
+      description: Update the Zipher configuration for a specific Databricks job.
+      operationId: post_job_settings_workspaces__workspace_id__jobs__job_id__settings_post
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                enabled:
+                  anyOf:
+                  - type: boolean
+                  - type: 'null'
+                  description: Whether Zipher optimization is enabled for this job
+                  examples:
+                  - true
+                skip_rate:
+                  anyOf:
+                  - type: integer
+                    minimum: 2.0
+                  - type: 'null'
+                  description: 'Job-level skip settings: the skip frequency for Zipher
+                    optimization (e.g., 3 = skip every 3rd run). If not set, the workspace
+                    or account-level skip settings will apply, unless disable_zipher_skips
+                    is enabled for the job.'
+                  examples:
+                  - 3
+                disable_zipher_skip:
+                  anyOf:
+                  - type: boolean
+                  - type: 'null'
+                  description: When true, all skip rate logic is bypassed for this
+                    job — both the job-level zipher_skip_rate and any inherited workspace/account
+                    rate. The job-level zipher_skip_rate is preserved in storage and
+                    will take effect again if this flag is cleared.
+                  examples:
+                  - true
+                skip_interval:
+                  anyOf:
+                  - type: integer
+                    maximum: 999.0
+                    minimum: 1.0
+                  - type: 'null'
+                  description: 'Job-level time-based skip settings: how many `skip_unit`s
+                    pass between skips. Each skip lasts exactly one `skip_unit`, so
+                    an interval of 1 skips continuously from the anchor on. Mutually
+                    exclusive with `skip_rate`: setting a schedule clears the every-Nth-run
+                    rate, and setting a rate clears the schedule. All three schedule
+                    fields must be supplied together.'
+                  examples:
+                  - 12
+                skip_unit:
+                  anyOf:
+                  - type: string
+                    enum:
+                    - hour
+                    - day
+                  - type: 'null'
+                  description: The unit sizing both the skip interval and the skip
+                    itself.
+                  examples:
+                  - hour
+                skip_anchor:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                  description: UTC timestamp the skip schedule is anchored to; skips
+                    fall on anchor + k*interval. A past anchor is valid — the next
+                    skip is the first future multiple. Accepts a date ('2026-08-27')
+                    or an ISO timestamp ('2026-08-27T02:00'); a value with no offset
+                    is read as UTC.
+                  examples:
+                  - 2026-08-27T02:00
+                optimization_preference:
+                  anyOf:
+                  - type: string
+                    enum:
+                    - cost
+                    - balanced
+                    - performance
+                  - type: 'null'
+                  description: Optimization preference
+                  examples:
+                  - cost
+                passive_only:
+                  anyOf:
+                  - type: boolean
+                  - type: 'null'
+                  description: 'When true, the job runs in passive learning mode:
+                    Zipher keeps observing and learning from every run but applies
+                    no configuration changes. The rest of the configuration is still
+                    stored and takes effect as soon as passive mode is turned off.'
+                  examples:
+                  - true
+                bct_monitoring:
+                  anyOf:
+                  - properties:
+                      enabled:
+                        type: boolean
+                        description: Whether batch completion time monitoring is enabled
+                      no_batch_threshold:
+                        anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0.0
+                        - type: 'null'
+                        description: Minimum minutes between batches before flagging
+                          a missing batch
+                        examples:
+                        - 55
+                      max_healthy_batch_duration:
+                        anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0.0
+                        - type: 'null'
+                        description: Maximum healthy batch duration in milliseconds
+                        examples:
+                        - 900000
+                      batch_duration_violation_limit:
+                        anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0.0
+                        - type: 'null'
+                        description: Number of long batches before triggering an alert
+                        examples:
+                        - 4
+                    type: object
+                    required:
+                    - enabled
+                  - type: 'null'
+                  description: Batch completion time monitoring settings
+                target_job_duration:
+                  anyOf:
+                  - type: string
+                  - type: 'null'
+                  description: 'Target job duration, expressed as a positive integer
+                    followed by a single unit suffix: ''m'' (minutes), ''h'' (hours),
+                    or ''d'' (days). For example ''30m'', ''2h'', or ''1d''.'
+                  examples:
+                  - 30m
+                  - 2h
+                  - 1d
+              type: object
+      responses:
+        '200':
+          description: Job settings updated successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  message:
+                    type: string
+                    examples:
+                    - Job settings updated successfully
+                type: object
+                required:
+                - message
+              example:
+                message: Job settings updated successfully
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              examples:
+                invalid_permissions:
+                  summary: Invalid permissions
+                  value:
+                    detail: Invalid Permissions
+                permission_denied:
+                  summary: Permission denied
+                  value:
+                    detail: Permission Denied
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Job not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+  /workspaces/{workspace_id}/jobs/{job_id}/audit-logs:
+    get:
+      tags:
+      - Jobs
+      summary: List job audit logs
+      description: Returns a paginated list of audit log events for a specific job,
+        sorted by event time descending.
+      operationId: get_job_audit_logs_workspaces__workspace_id__jobs__job_id__audit_logs_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                properties:
+                  audit_logs:
+                    items:
+                      properties:
+                        event:
+                          type: string
+                        time:
+                          type: string
+                          format: date-time
+                        payload:
+                          items:
+                            properties:
+                              field:
+                                type: string
+                              new_value:
+                                type: string
+                              old_value:
+                                type: string
+                                default: '-'
+                            type: object
+                            required:
+                            - field
+                            - new_value
+                          type: array
+                          default: []
+                        entity:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        performed_by:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      type: object
+                      required:
+                      - event
+                      - time
+                    type: array
+                  pagination:
+                    properties:
+                      total_records:
+                        type: integer
+                        description: Total number of records matching the query
+                        examples:
+                        - 1500
+                      current_page:
+                        type: integer
+                        description: Current page number (1-based)
+                        examples:
+                        - 1
+                      num_results:
+                        type: integer
+                        description: Number of records returned in this page
+                        examples:
+                        - 100
+                      next:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: Query string for the next page, or null if on
+                          the last page
+                        examples:
+                        - page=2&page_size=100&start_time_from=2024-01-01T00:00:00
+                      prev:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: Query string for the previous page, or null if
+                          on the first page
+                        examples:
+                        - null
+                    type: object
+                    required:
+                    - total_records
+                    - current_page
+                    - num_results
+                type: object
+                required:
+                - audit_logs
+                - pagination
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '404':
+          description: Workspace not found
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Workspace not found
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+  /workspaces/{workspace_id}/jobs/{job_id}/restart-learning:
+    post:
+      tags:
+      - Jobs
+      summary: Restart learning
+      description: Reset cluster configurations and restart the learning process for
+        a specific Databricks job.
+      operationId: post_restart_learning_workspaces__workspace_id__jobs__job_id__restart_learning_post
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Learning restarted successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  success:
+                    type: boolean
+                    examples:
+                    - true
+                type: object
+                required:
+                - success
+              example:
+                success: true
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema: {}
+              examples:
+                invalid_permissions:
+                  summary: Invalid permissions
+                  value:
+                    detail: Invalid Permissions
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Job not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+  /workspaces/{workspace_id}/jobs/{job_id}/cluster-settings:
+    get:
+      tags:
+      - Cluster Settings
+      summary: Get cluster settings
+      description: Retrieve the current Zipher configuration of one cluster of a specific
+        Databricks job.
+      operationId: get_cluster_settings_workspaces__workspace_id__jobs__job_id__cluster_settings_get
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_cluster_key
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The job_cluster_key of a shared job cluster. Not needed for
+            a job with a single cluster.
+        description: The job_cluster_key of a shared job cluster. Not needed for a
+          job with a single cluster.
+      - name: task_key
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The task_key of a task's own cluster. Not needed for a job
+            with a single cluster.
+        description: The task_key of a task's own cluster. Not needed for a job with
+          a single cluster.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                properties:
+                  target_duration_preference:
+                    anyOf:
+                    - properties:
+                        job_duration_value:
+                          type: integer
+                        job_duration_unit:
+                          type: string
+                      type: object
+                      required:
+                      - job_duration_value
+                      - job_duration_unit
+                    - type: 'null'
+                    description: Target duration (SLA) of this cluster. Zipher alerts
+                      when the cluster runs longer. job_duration_value must be > 0;
+                      job_duration_unit is 'minutes', 'hours' or 'days'.
+                    examples:
+                    - job_duration_unit: minutes
+                      job_duration_value: 45
+                additionalProperties: false
+                type: object
+                description: Zipher settings of one cluster of a job, also settable
+                  with a zipher_<field> tag on the cluster.
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Cluster not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+    post:
+      tags:
+      - Cluster Settings
+      summary: Update cluster settings
+      description: Update the Zipher configuration of one cluster of a specific Databricks
+        job. Fields left out are not changed.
+      operationId: post_cluster_settings_workspaces__workspace_id__jobs__job_id__cluster_settings_post
+      security:
+      - APIKeyHeader: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: job_cluster_key
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The job_cluster_key of a shared job cluster. Not needed for
+            a job with a single cluster.
+        description: The job_cluster_key of a shared job cluster. Not needed for a
+          job with a single cluster.
+      - name: task_key
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The task_key of a task's own cluster. Not needed for a job
+            with a single cluster.
+        description: The task_key of a task's own cluster. Not needed for a job with
+          a single cluster.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                target_duration_preference:
+                  anyOf:
+                  - properties:
+                      job_duration_value:
+                        type: integer
+                      job_duration_unit:
+                        type: string
+                    type: object
+                    required:
+                    - job_duration_value
+                    - job_duration_unit
+                  - type: 'null'
+                  description: Target duration (SLA) of this cluster. Zipher alerts
+                    when the cluster runs longer. job_duration_value must be > 0;
+                    job_duration_unit is 'minutes', 'hours' or 'days'.
+                  examples:
+                  - job_duration_unit: minutes
+                    job_duration_value: 45
+              additionalProperties: false
+              type: object
+              description: Zipher settings of one cluster of a job, also settable
+                with a zipher_<field> tag on the cluster.
+      responses:
+        '200':
+          description: Cluster settings updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example:
+                message: Cluster settings updated successfully
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema: {}
+              examples:
+                missing_key:
+                  summary: Missing header
+                  value:
+                    detail: Missing x-api-key header
+                invalid_key:
+                  summary: Invalid API key
+                  value:
+                    detail: Invalid API key
+        '403':
+          description: Insufficient permissions or workspace access denied
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Forbidden
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema: {}
+              example:
+                detail: Internal server error
+        '404':
+          description: Cluster not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                properties:
+                  detail:
+                    items:
+                      properties:
+                        loc:
+                          items:
+                            anyOf:
+                            - type: string
+                            - type: integer
+                          type: array
+                        msg:
+                          type: string
+                        type:
+                          type: string
+                        input: {}
+                        ctx:
+                          type: object
+                      type: object
+                      required:
+                      - loc
+                      - msg
+                      - type
+                    type: array
+                type: object
+components:
+  schemas: {}
+  securitySchemes:
+    APIKeyHeader:
+      type: apiKey
+      in: header
+      name: x-api-key
+tags:
+- name: Workspaces
+  description: Endpoints for controlling and retrieving information about a specific
+    workspace registered within your Databricks account.
+- name: Jobs
+  description: 'Endpoints for managing Databricks jobs within a workspace.
+
+
+    > Jobs are identified by a job identifier:
+
+    > - for scheduled Databricks jobs this is the numeric `job_id`.
+
+    > - for jobs triggered via the Zipher SDK, use the `job_name` instead, as the
+    Databricks job ID is reassigned on each run.'
+- name: Cluster Settings
+  description: 'Endpoints for the Zipher settings of a single cluster of a Databricks
+    job.
+
+
+    > Clusters are identified by the job identifier plus the `job_cluster_key` of
+    a shared job cluster or the `task_key` of a task''s own cluster. Neither is needed
+    for a job with a single cluster.'

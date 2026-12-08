@@ -1,55 +1,58 @@
-# Mintlify Starter Kit
+# Zipher docs
 
-Use the starter kit to get your docs deployed and ready to customize.
+Customer-facing documentation, built with [Mintlify](https://mintlify.com).
 
-Click the green **Use this template** button at the top of this repo to copy the Mintlify starter kit. The starter kit contains examples with
-
-- Guide pages
-- Navigation
-- Customizations
-- API reference pages
-- Use of popular components
-
-**[Follow the full quickstart guide](https://starter.mintlify.com/quickstart)**
-
-## AI-assisted writing
-
-Set up your AI coding tool to work with Mintlify:
+## Run it locally
 
 ```bash
-npx skills add https://mintlify.com/docs
+npx mint dev
 ```
 
-This command installs Mintlify's documentation skill for your configured AI tools like Claude Code, Cursor, Windsurf, and others. The skill includes component reference, writing standards, and workflow guidance.
+The preview runs at http://localhost:3000.
 
-See the guides for [Claude Code](https://www.mintlify.com/docs/guides/claude-code), [Codex](https://www.mintlify.com/docs/guides/codex), [Cursor](https://www.mintlify.com/docs/guides/cursor), and [Devin Desktop](https://www.mintlify.com/docs/guides/devin-desktop) for tool-specific setup.
+Before you push, run both checks:
 
-## Development
-
-Install the [Mintlify CLI](https://www.npmjs.com/package/mint) to preview your documentation changes locally. To install, use the following command:
-
-```
-npm i -g mint
+```bash
+npx mint validate
+npx mint broken-links
 ```
 
-Run the following command at the root of your documentation, where your `docs.json` is located:
+## Layout
 
+| Path | Contents |
+| --- | --- |
+| `docs.json` | Site config: theme, colors, logo, navigation |
+| `index.mdx`, `get-started/` | Introduction, quickstart, how Zipher works |
+| `guides/` | Configuring jobs (portal and tags), portal overview, users, API keys |
+| `api-reference/openapi.yaml` | API spec; Mintlify builds the endpoint pages from it |
+
+## Updating the API spec
+
+`api-reference/openapi.yaml` is zipher-dbx's `backend/webapp/openapi.yaml` with the
+SQL Warehouses endpoints removed. The portal only shows those endpoints to accounts with
+SQL warehouses enabled (`backend/common/openapi_filtering.py`). To refresh it from a
+zipher-dbx checkout:
+
+```bash
+cd zipher-dbx && python3 -c "
+import yaml
+from backend.common.openapi_filtering import hide_tags
+spec = yaml.safe_load(open('backend/webapp/openapi.yaml'))
+yaml.safe_dump(hide_tags(spec, frozenset({'SQL Warehouses'})),
+               open('../zipher-docs/api-reference/openapi.yaml', 'w'),
+               sort_keys=False, allow_unicode=True)"
 ```
-mint dev
-```
 
-View your local preview at `http://localhost:3000`.
+## Open items
 
-## Publishing changes
+Search the pages for `TODO` comments. The main gaps:
 
-Install our GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app) to propagate changes from your repo to your deployment. Changes are deployed to production automatically after pushing to the default branch.
-
-## Need help?
-
-### Troubleshooting
-
-- If your dev environment isn't running: Run `mint update` to ensure you have the most recent version of the CLI.
-- If a page loads as a 404: Make sure you are running in a folder with a valid `docs.json`.
-
-### Resources
-- [Mintlify documentation](https://mintlify.com/docs)
+- Onboarding: how a customer connects a workspace (quickstart)
+- How long learning takes, and what each optimization preference trades off
+- Which settings inherit from the workspace or account
+- The bulk-edit CSV format
+- How customers get API access, and who can create service keys
+- The portal URL (for a navbar "Open Zipher" button)
+- Screenshots for the portal pages
+- Whether the cluster tags section (`zipher_target_duration_preference`) should be public.
+  The portal shows it only to accounts with the cluster target duration flag.

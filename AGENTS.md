@@ -18,8 +18,11 @@
 
 ## Terminology
 
-{/* Add product-specific terms and preferred usage */}
-{/* Example: Use "workspace" not "project", "member" not "user" */}
+- **Workspace**: a Databricks workspace connected to Zipher. The portal code calls it "customer"; never say "customer" for it in these docs.
+- **Job** and **workload** mean the same thing (a Databricks job). Use "job" in prose and "Workloads" only for the portal page of that name.
+- **Run**: one execution of a job.
+- Roles are **Admin**, **Editor** and **Viewer**.
+- Use the portal's own labels in bold, exactly as the UI spells them: **Active optimization**, **Passive Learning**, **Workload Configuration**, **Save Changes**.
 
 ## Style preferences
 
@@ -33,5 +36,8 @@
 
 ## Content boundaries
 
-{/* Define what should and shouldn't be documented */}
-{/* Example: Don't document internal admin features */}
+- These docs are public. Never include customer names, workspace or account IDs, job or cluster IDs, emails, or any other value from a real customer. Use placeholders like `<workspace_id>`.
+- Don't document internal tooling (Zipher admin features, analyst tools, internal Lambdas).
+- Some features are turned on per account. Don't present them as available to everyone without checking; mark them as "may be enabled for your account" or leave them out.
+- Don't invent product facts. If something is unknown, leave a `{/* TODO: ... */}` comment.
+- `api-reference/openapi.yaml` is generated from zipher-dbx. Don't edit it by hand; see the README.

@@ -1,0 +1,57 @@
+---
+title: "How Zipher works"
+description: "Learning, modes, skips and optimization preferences."
+---
+
+## Learning
+
+When Zipher is enabled on a job, it starts by learning: it watches the job's runs and how they use their
+compute. You can restart learning for a job from its configuration, for example after the job's code
+or data changes a lot.
+
+{/* TODO: how long learning usually takes (number of runs or days), if there is a rule of thumb to share. */}
+
+## Modes
+
+| Mode | What Zipher does |
+| --- | --- |
+| **Active optimization** | Applies an optimized configuration automatically once the learning phase is complete. |
+| **Passive Learning** | Watches every run and learns, but never changes anything. |
+
+Passive Learning is a dry run. Every other setting stays available, so you can prepare a job's
+settings before switching it to active.
+
+## Skips
+
+Skips periodically run the job without Zipher, so you can compare optimized runs against the
+baseline. Choose one of:
+
+- **Every N runs**: skip one run in every N, where N is between 2 and 200.
+- **On a schedule**: skip runs on a schedule you set.
+
+## Optimization preference
+
+Each job has a preference that Zipher balances toward: `cost`, `balanced` or `performance`.
+
+{/* TODO: a sentence on what each preference trades off in practice. */}
+
+## Target job duration
+
+Set a target duration (SLA) and Zipher optimizes the job to run within it.
+
+## Streaming jobs: batch completion monitoring
+
+For continuous (streaming) jobs, Zipher can watch Spark batch completion and change the job's
+configuration when batches fall behind. A violation is counted when either of these happens:
+
+- the job receives no Spark batches for longer than the **No-Batch Threshold** (minutes)
+- a batch runs longer than the **Max Healthy Batch Duration** (seconds)
+
+After the **Batch Duration Violation Limit** is reached, the job automatically changes configuration.
+
+## Settings inheritance
+
+Some job settings can be inherited from the workspace or the account. The job's configuration shows
+where each inherited value comes from.
+
+{/* TODO: which settings can be inherited, and where an admin sets the workspace/account defaults. */}
