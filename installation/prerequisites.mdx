@@ -1,0 +1,64 @@
+---
+title: "Prerequisites"
+description: "Supported environments, the people and network access you need, and a checklist before you start."
+---
+
+Preparation is usually one working session of about 30 minutes with a Zipher solutions engineer, provided the people listed below are available. Security review, where your organization requires one, is the step that most often sets the calendar.
+
+## Supported environments
+
+| Area | Supported | Notes |
+| --- | --- | --- |
+| Cloud | Databricks on AWS, Azure Databricks | Databricks on Google Cloud: ask Zipher {/* TODO: requires confirmation: GCP support and setup steps */} |
+| Workloads | Jobs on job clusters, runs submitted by an external orchestrator, Lakeflow Declarative Pipelines (DLT), serverless jobs (through offloading), SQL warehouses, all-purpose clusters | Details per workload in [Workload support](/guides/workload-support) |
+| Databricks Runtime | 9.1 LTS and later | {/* TODO: requires confirmation: full runtime list */} |
+| Cluster access mode | Dedicated (single user) with the default setup. Standard (shared) with the init script stored in a Unity Catalog volume. | [Installation](/installation/install), [step 2](/installation/install#step-2-add-a-unity-catalog-volume-for-the-init-script-standard-access-mode-only) |
+| Unity Catalog | Not required to optimize. Required for system tables access and for Standard access mode. |  |
+| Cluster policies and instance pools | Supported. Zipher reads your policies and keeps its configurations inside them. | [Troubleshooting](/installation/troubleshooting) covers policies that are too narrow to optimize within |
+| Zipher hosting region | United States (AWS us-east-1). Regional deployments in the EU (Ireland) and India (Mumbai). | Your Zipher contact tells you which region serves your account {/* TODO: requires confirmation: which customers get which region */} |
+
+## Who you need
+
+| Role on your side | Needed for | When |
+| --- | --- | --- |
+| Databricks workspace admin | Creating the service principal, group, secret scope and directory, and granting job permissions | [Step 1](/installation/install#step-1-create-the-zipher-identity-and-workspace-assets) |
+| Metastore admin, or the owner of the `system` schemas | Granting system tables access; allowlisting the init script volume for Standard access mode | Steps 2 and 3 |
+| Network or security engineer | Firewall and IP access list changes | Only if your workspace or VPC restricts traffic |
+| Cloud administrator | Deploying the billing-data role (AWS) or cost export (Azure) | Optional, [step 9](/installation/install#step-9-connect-cloud-billing-data-optional) |
+| Owner of the orchestrator code | Adding the Zipher SDK call | Only for runs submitted by Airflow, Azure Data Factory or similar |
+
+## Network requirements
+
+All traffic uses HTTPS on port 443. The Collector only makes outbound calls; Zipher never opens a connection to a cluster.
+
+| From | To | Purpose | Applies when |
+| --- | --- | --- | --- |
+| Cluster nodes | `api.zipher.cloud` | The Collector sends metrics and fetches its settings | Always |
+| Cluster nodes | `pypi.org` and the Ubuntu package mirrors | The Collector installs its dependencies when the cluster starts | Always. If your clusters have no internet access, tell Zipher before installation {/* TODO: requires confirmation: the offline install path */} |
+| Zipher (static IP addresses) | Your workspace URL | Databricks API calls made by Zipher's service principal | Always. You only need to act if the workspace has IP access lists or a front-end firewall |
+| Your orchestrator | `api.zipher.cloud` | The Zipher SDK fetches optimized cluster configurations | SDK jobs only |
+| Zipher (static IP addresses) | Your billing storage account | Reading the cost export | Azure cost integration, if the storage account has a firewall |
+
+Your Zipher contact provides the current list of Zipher's static IP addresses. {/* TODO: requires confirmation: publish one maintained list of static IPs */}
+
+If your workspace is reachable only over private networking, private connectivity (AWS PrivateLink, Azure Private Link) can be arranged. Raise it at kickoff, because it adds lead time.
+
+## Tools
+
+You need the tools below only if you use the matching path.
+
+| Tool | Version | Used for |
+| --- | --- | --- |
+| Python | 3.9 or later | The `zipher-sdk` package: the automated setup command and the SDK |
+| Databricks CLI | Current release | The manual setup path and the verification commands |
+| AWS CLI or Terraform | Current release | The optional cloud cost integration |
+
+## Before you start
+
+- [ ] Choose the workspace to onboard first, and note its URL and cloud.
+- [ ] Pick the first workloads. For an evaluation, 10 to 15 representative jobs that run at least daily work well.
+- [ ] Confirm a workspace admin and, for system tables, a metastore admin are available.
+- [ ] Check whether the workspace uses IP access lists, and whether cluster nodes can reach the internet.
+- [ ] Check whether any of the chosen jobs run in Standard access mode, are submitted by an external orchestrator, or are serverless.
+- [ ] Decide whether to connect cloud billing data now or after the evaluation.
+- [ ] Agree with Zipher on the secure channel for handing over the service principal credentials.

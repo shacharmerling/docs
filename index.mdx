@@ -1,39 +1,72 @@
 ---
 title: "Introduction"
-description: "Zipher optimizes your Databricks jobs to cut compute cost and keep runs within their SLA."
+description: "What Zipher does, how it connects to your environment, and what onboarding looks like."
 ---
 
-Zipher watches your Databricks jobs run, learns how each one uses its compute, and tunes the job's
-cluster configuration to make it cheaper or faster. You choose, per job, how far it goes: from
-learning only, to applying optimized configurations on every run.
+Zipher reduces the cost of your Databricks workloads and keeps them stable by choosing the right compute for each workload and adjusting it while the workload runs. These docs take you from a first conversation to a workspace where Zipher is installed, verified and ready to optimize.
 
-{/* TODO: one or two sentences on the headline benefit customers see, in Zipher's own marketing words. */}
+## What Zipher does
 
-## Where to start
+Zipher works in a continuous loop of three stages.
 
-<Columns cols={2}>
-  <Card title="Quickstart" icon="rocket" href="/get-started/quickstart">
-    Turn on Zipher for your first job.
-  </Card>
-  <Card title="How Zipher works" icon="gears" href="/get-started/how-zipher-works">
-    Learning, active and passive modes, skips and preferences.
-  </Card>
-  <Card title="Configure with tags" icon="tag" href="/guides/configure-with-tags">
-    Control Zipher from the Databricks job definition.
-  </Card>
-  <Card title="API reference" icon="code" href="/api-reference/introduction">
-    Manage jobs and workspaces programmatically.
-  </Card>
-</Columns>
+| Stage | What happens |
+| --- | --- |
+| Collect | The Zipher Collector runs on your Databricks clusters and gathers operational metrics: CPU, memory, disk and network utilization, Spark metrics, and spot availability. Zipher also reads job, run and cluster metadata through the Databricks API. |
+| Learn | Zipher Core, the service hosted by Zipher, builds a resource profile for each job and cluster from those metrics. |
+| Optimize | Zipher applies a configuration tailored to each workload: instance types for driver and workers, spot or on-demand, availability zone, Photon, Spark settings and cluster size. During a run, the Zipher autoscaler adds or removes workers based on what Spark needs at that moment. |
+
+## How Zipher connects to your environment
+
+Zipher is a hosted service. By default nothing is deployed in your cloud account. Two additions are optional: a billing-data role ([Permissions](/installation/permissions)) and, for restricted environments, a gateway that keeps the Databricks credentials inside your own account. There are four connection points.
+
+| Connection point | What it is | Direction |
+| --- | --- | --- |
+| Databricks API | A service principal (recommended) or access token that you create and scope. Zipher uses it to read job and cluster metadata and to apply configurations to the workloads you enable. | Zipher to your workspace |
+| Zipher Collector | A lightweight process started by a cluster init script. It runs on the driver for the lifetime of the cluster and sends metrics to Zipher. | Your cluster to Zipher, outbound HTTPS |
+| Cloud billing data (optional) | Read access to your AWS or Azure cost reports, so that savings are reported from your actual bill and not from list prices. | Zipher to your cloud account |
+| Zipher SDK (only for runs submitted by an external orchestrator) | A small client your orchestrator calls to get the optimized cluster configuration before it submits a run. | Your orchestrator to Zipher |
+
+Zipher does not read your tables or query results, and it does not need your source code to optimize classic compute. {/* TODO: requires confirmation: link to Security and privacy, which lists exactly what is collected, once it is published */} One feature needs more: serverless offloading reads the notebooks of the tasks it moves ([Serverless offloading](/guides/serverless-offloading)).
+
+## What onboarding looks like
+
+Onboarding has four phases. You control when each workload moves from one phase to the next.
+
+1. **Prepare.** You create a Databricks identity for Zipher, grant the permissions in [Permissions](/installation/permissions), and send the connection details to Zipher over a secure channel.
+2. **Connect.** Zipher registers your workspace, verifies the credentials and starts collecting metadata and run history. You get access to the Zipher Portal.
+3. **Learn.** Zipher is installed on the workloads you choose, in *Passive Learning* mode. The Collector gathers metrics and Zipher builds profiles. Your compute configuration stays as you defined it. The only addition is the Collector.
+4. **Optimize.** You switch workloads to *Active optimization*, one at a time or in bulk. Zipher starts applying configurations and autoscaling, and reports the savings in the Portal.
+
+You can pause Zipher on any workload, or on the whole workspace, at any time ([Managing Zipher](/guides/managing-zipher)).
 
 ## Key terms
 
 | Term | Meaning |
 | --- | --- |
-| **Account** | Your organization in Zipher. It holds one or more workspaces. |
-| **Workspace** | A Databricks workspace connected to Zipher. |
-| **Workload** | A Databricks job. The portal uses "workload" and "job" for the same thing. |
-| **Run** | One execution of a job. |
+| Workspace | One Databricks workspace. Each workspace is onboarded separately. |
+| Account | Your organization in Zipher. It owns one or more workspaces and is the unit that users and roles belong to. |
+| Workload | A Databricks job, all-purpose cluster or SQL warehouse that Zipher can optimize. |
+| Zipher Collector | The process that runs on a cluster and reports metrics. |
+| Zipher Core | The Zipher-hosted service that learns profiles and makes optimization decisions. |
+| Zipher Portal | The web application where you see workloads, savings and settings. |
+| Passive Learning / Active optimization | The two modes of an installed workload: observe only, or observe and apply. |
+
+## Where to start
+
+<Columns cols={2}>
+  <Card title="Prerequisites" icon="list-check" href="/installation/prerequisites">
+    What you need before installation: people, network access and permissions.
+  </Card>
+  <Card title="Installation" icon="download" href="/installation/install">
+    The ten steps from a new workspace to optimized workloads.
+  </Card>
+  <Card title="Configure jobs with tags" icon="tag" href="/guides/configure-with-tags">
+    Control Zipher from the Databricks job definition.
+  </Card>
+  <Card title="API reference" icon="code" href="/api-reference/introduction">
+    Manage workspaces, jobs and clusters programmatically.
+  </Card>
+</Columns>
 
 ## Get help
 

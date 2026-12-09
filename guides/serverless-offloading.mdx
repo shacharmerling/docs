@@ -1,0 +1,111 @@
+---
+title: "Serverless offloading"
+description: "Run a job's serverless tasks on classic compute that Zipher sizes and optimizes."
+---
+
+Serverless offloading moves a serverless job's tasks onto a classic job cluster when that is cheaper for the job. It has more prerequisites than any other feature, because the tasks start running inside your own cloud network and on a cluster your account launches.
+
+## Turn it on
+
+Offloading is an account setting. An **Admin** turns it on in the Portal:
+
+1. Open **Admin** and go to **Account**.
+2. Under **Workloads**, turn on **Serverless Offloading**.
+
+When it's on, eligible workloads across the account can be offloaded from serverless to classic compute.
+Each job still needs Zipher enabled on it, and the requirements below.
+
+{/* TODO: confirm whether turning the setting on offloads every eligible Zipher-enabled job, or whether
+     Zipher picks the jobs with the customer. */}
+
+## How it works
+
+1. Zipher reads the job's serverless usage and estimates what the same work would cost on classic compute.
+2. For a job worth moving, Zipher adds one job cluster to the job, with the key `zipher_offload_cluster`, and points the eligible tasks at it.
+3. Each task's serverless environment (its Python dependencies) is translated into task libraries on the new cluster.
+4. The Collector runs on the offload cluster, so from then on the job is profiled and optimized like any classic job.
+
+A job is offloaded as a whole: all of its eligible tasks move together onto the one offload cluster, or the job stays as it is. The cluster's Databricks Runtime matches the newest serverless environment version the tasks use.
+
+A job that runs only on serverless has no classic history to start from. Zipher installs on it in a disabled state and sets the offload cluster's starting size from the job's serverless usage before the first offloaded run.
+
+{/* TODO: confirm the customer-facing process for fully serverless jobs (who sets the size, how long it takes, whether the customer is told). */}
+
+## What can be offloaded
+
+| Task type | Offloaded |
+| --- | --- |
+| Notebook, Python script, Python wheel, JAR | Yes |
+| The same task types inside a *for each* task | Yes |
+| SQL tasks and any task that runs on a SQL warehouse | No. They stay where they are. |
+| Serverless Lakeflow Declarative Pipelines (DLT) | Yes |
+| Tasks that use serverless GPU compute or serverless environment variables | No. Classic compute has no equivalent. |
+| Tasks that already run on a cluster or job cluster | No. They stay where they are. |
+| Task types with no compute of their own, such as *Run job*, *If/else* and dashboard tasks | No |
+| Disabled tasks | No |
+| Features that exist only on serverless, such as streaming tables | No. Jobs that depend on them are not offloaded. |
+
+## Requirements
+
+- [ ] **System tables access** ([step 3](/installation/install#step-3-grant-system-tables-access-recommended)). A serverless job has no cluster for the Collector, so its usage history comes from system tables.
+- [ ] **`CAN_MANAGE` on the job** for the `zipher` group.
+- [ ] **`CAN_READ` on the notebooks** the job's tasks run, for the `zipher` group. See *Notebook permissions* below.
+- [ ] **Cluster creation for the job's run-as identity.** The offload cluster is launched as the job's run-as user or service principal. That identity needs the *Unrestricted cluster creation* entitlement, or permission to use a cluster policy that allows the cluster.
+- [ ] **Network access from classic compute** to everything the job reaches. See *Networking* below.
+- [ ] **Capacity in your cloud account:** free IP addresses in the workspace subnets, and enough instance quota (vCPU quota on Azure) for the offload cluster.
+- [ ] **Unity Catalog init script volume** ([step 2](/installation/install#step-2-add-a-unity-catalog-volume-for-the-init-script-standard-access-mode-only)), if the offload cluster must run in Standard access mode.
+
+## Notebook permissions
+
+A serverless notebook task can declare its dependencies inside the notebook, in its environment panel. Zipher reads that declaration so the offload cluster gets the same libraries. To do this it exports the notebook through the Databricks API, which requires `CAN_READ`.
+
+| Notebook location | What you grant | What happens without it |
+| --- | --- | --- |
+| Workspace folder | `CAN_READ` on the notebook, or on a parent folder, for the `zipher` group | Zipher cannot read the environment. The task runs with the default environment and can fail on a missing library. |
+| Git folder or a job with a Git source | Nothing to grant. Zipher cannot read these notebooks. | The default environment is used. Declare the dependencies in the job's task environment so Zipher can read them from the job definition. |
+
+Zipher uses this access to read the notebook's environment settings. Exporting a notebook does return its source, so treat this grant as giving Zipher read access to the code of those notebooks. Grant it on the specific notebooks or folders the offloaded jobs use, not on the workspace root.
+
+## Networking
+
+Serverless compute runs in a network managed by Databricks. Classic compute runs in your workspace's VPC or VNet. Anything that allowed the job's traffic by its serverless origin will not recognize the classic cluster.
+
+| The job reaches | Check before offloading |
+| --- | --- |
+| Cloud storage with a firewall or bucket policy | The storage accepts traffic from the workspace subnets or their endpoints, and not only from the serverless network connectivity configuration |
+| Databases and internal services | Routes, security groups and private endpoints exist from the workspace subnets |
+| External APIs with an IP allowlist | The allowlist includes the outbound (NAT) addresses of the workspace's classic network |
+| Private package repositories | The repository is reachable from the workspace subnets, and the cluster has the credentials to pull from it |
+| Data through Unity Catalog | Nothing to change. Access follows the run-as identity, which stays the same. |
+| Data through an instance profile or managed identity | The offload cluster must be allowed to use it. Tell Zipher which one the job needs. |
+
+## What changes for the job
+
+| Aspect | On serverless | After offloading |
+| --- | --- | --- |
+| Start time | Seconds | A few minutes while the cluster starts. Allow for this in jobs with tight deadlines. |
+| Billing | Serverless DBUs only | Classic job DBUs plus the cloud provider's instance cost |
+| Runtime | Serverless environment version | A Databricks Runtime version that Zipher selects to match |
+| Where it runs | Databricks-managed network | Your VPC or VNet |
+| Tags and budget policies | Serverless budget policy | Cluster tags. Update cost reports that filter on the serverless policy. |
+| `ResourceClass` job tag | Kept | Set aside while the job is offloaded, because `ResourceClass: SingleNode` would make the classic cluster single node. Restored with the job. |
+
+## When Zipher can't offload a job
+
+Zipher turns itself off for the job, which keeps running on serverless, when:
+
+- a task's serverless environment can't be read or isn't supported
+- a task's dependencies can't be installed as cluster libraries
+- two tasks ask for different versions of the same package, which one shared cluster can't install
+
+Fix the cause and turn Zipher back on for the job.
+
+{/* TODO: say how the customer finds out (alert, email, Portal status). */}
+
+## Turning it off
+
+When Zipher is disabled for an offloaded job, it removes `zipher_offload_cluster` and returns the job's tasks, environments and tags to your serverless definition. Only what the offload changed is put back, so a change you made to the job in the meantime is kept.
+
+## Rolling out
+
+Start with two or three serverless jobs that have no external dependencies. Run each one once after offloading and check the result before you add jobs that reach firewalled storage, private repositories or allowlisted APIs.

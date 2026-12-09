@@ -23,15 +23,27 @@
             "group": "Get started",
             "pages": [
               "index",
-              "get-started/quickstart",
               "get-started/how-zipher-works"
             ]
           },
           {
-            "group": "Configure jobs",
+            "group": "Installation",
             "pages": [
+              "installation/prerequisites",
+              "installation/install",
+              "installation/permissions",
+              "installation/verify",
+              "installation/troubleshooting"
+            ]
+          },
+          {
+            "group": "Workloads",
+            "pages": [
+              "guides/workload-support",
               "guides/configure-a-job",
-              "guides/configure-with-tags"
+              "guides/configure-with-tags",
+              "guides/serverless-offloading",
+              "guides/managing-zipher"
             ]
           },
           {
@@ -77,5 +89,11 @@
     "socials": {
       "website": "https://zipher.cloud"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/get-started/quickstart",
+      "destination": "/installation/install"
+    }
+  ]
 }

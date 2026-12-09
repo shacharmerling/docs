@@ -1,0 +1,125 @@
+---
+title: "Workload support"
+description: "What each workload type needs: jobs, SDK jobs, pipelines, serverless jobs, SQL warehouses and all-purpose clusters."
+---
+
+Most Databricks jobs need nothing beyond [step 8](/installation/install#step-8-install-zipher-on-workloads). The table shows which workloads need more, and the subsections give the details.
+
+| Workload | How Zipher is installed | What you do beyond [Installation](/installation/install) | What Zipher changes when active |
+| --- | --- | --- | --- |
+| Jobs on job clusters | Init script added through the Databricks API | Nothing | Cluster configuration per run, and cluster size during the run |
+| Runs submitted by an orchestrator | Your orchestrator calls the Zipher SDK before it submits the run | Add one SDK call to the orchestrator code | The cluster configuration returned to your code, and cluster size during the run |
+| Lakeflow Declarative Pipelines (DLT) | Through the Databricks API | Grant `CAN_MANAGE` on the pipeline | The pipeline's cluster configuration |
+| Serverless jobs | Offloading to classic compute | Meet the requirements in [Serverless offloading](/guides/serverless-offloading) | Moves eligible tasks to a job cluster that Zipher sizes |
+| SQL warehouses | No Collector. Zipher reads system tables and query history. | Grant `CAN_MANAGE` on the warehouse and system tables access | Warehouse size, cluster count and auto stop, on a schedule |
+| All-purpose clusters | Init script added to the cluster | Grant `CAN_MANAGE` on the cluster and agree a restart window | The cluster's configuration and size |
+
+## Jobs on job clusters
+
+This is the default path and covers any job defined in Databricks Workflows with its own job clusters, however it is triggered. Jobs that Airflow or Azure Data Factory start with *run now* belong here too, because the job itself lives in Databricks.
+
+- **Requirement:** `CAN_MANAGE` on the job for the `zipher` group.
+- **Jobs managed as code:** no change is needed. Zipher applies its configuration just before a run and restores your definition after the cluster starts ([step 8](/installation/install#step-8-install-zipher-on-workloads)).
+- **Controls:** mode, optimization preference (cost, balanced or performance), target duration, and skip runs. A skip run executes on your original configuration, which keeps a current baseline for the savings calculation. Set these in the Portal, with job tags ([Configure jobs with tags](/guides/configure-with-tags)) or with the API ([API reference](/api-reference/introduction)).
+- **Failures:** if a run on a Zipher configuration fails for an infrastructure reason such as memory, disk or spot capacity, Zipher can fall back to your original configuration for the following runs.
+
+Zipher also offers a Terraform provider, for teams that prefer to declare Zipher-managed fields in their Terraform code. Ask Zipher about availability and setup. {/* TODO: requires confirmation: Terraform provider availability and setup */}
+
+## Runs submitted by an orchestrator (Zipher SDK)
+
+Use the SDK when your orchestrator creates a new run each time, for example Airflow's `DatabricksSubmitRunOperator`, an Azure Data Factory Databricks activity with a new cluster, or any call to the Databricks *submit run* API. These runs have no permanent job for Zipher to configure, so your code asks Zipher for the configuration before it submits.
+
+**Requirements**
+
+- Python 3.9 or later. The SDK is compatible with Airflow 2.7.2 and later.
+- Outbound HTTPS from the orchestrator to `api.zipher.cloud`.
+- The workspace's Zipher API key and workspace identifier, both provided by Zipher. Store the key in your secret manager and expose it as the `ZIPHER_API_KEY` environment variable. This key is different from the Portal API keys in [API reference](/api-reference/introduction).
+
+**Install**
+
+```bash
+pip install zipher-sdk
+```
+
+**Use**
+
+```python
+from zipher import Client
+
+# Reads the API key from the ZIPHER_API_KEY environment variable
+client = Client(customer_id="<your-workspace-identifier>")
+
+new_cluster = {
+    "new_cluster": {
+        "spark_version": "15.4.x-scala2.12",
+        "node_type_id": "m6id.2xlarge",
+        "autoscale": {"min_workers": 1, "max_workers": 30},
+    }
+}
+
+optimized = client.update_existing_conf(
+    job_id="daily-orders-etl",      # a stable name you choose
+    existing_conf=new_cluster,
+)
+
+# Submit the run with `optimized` in place of your original cluster configuration
+```
+
+For a run with several tasks, pass the task list to `client.get_optimized_tasks(job_id=..., tasks=[...])` and submit the tasks it returns.
+
+**What to know**
+
+| Topic | Behavior |
+| --- | --- |
+| Job identity | `job_id` is a name you choose. Keep it the same for every run of the same workload, because Zipher learns per name. |
+| Parameterized workloads | Pass `run_params={...}` so Zipher can learn the different usage patterns of different parameters. |
+| If Zipher cannot be reached | The call gives up after 5 seconds without a connection or 30 seconds without a response. `update_existing_conf` then returns your original configuration, so the run proceeds unchanged. `get_optimized_tasks` raises an exception: catch it and submit your original tasks. |
+| Request size | The configuration is sent in the URL, with a limit of about 8 KB after encoding. For large task lists, call once per task. |
+| Secrets | Do not put plain-text secrets in the configuration. Use Databricks secret references such as `{{secrets/<scope>/<key>}}`. |
+| Without Python | Call `GET https://api.zipher.cloud/default/get_clusterspec` with the header `x-api-key` and the query parameters `customer_id`, `job_id` and `merge_with` (your cluster configuration as a JSON string). |
+| Disabling | When Zipher is disabled for the workload, the SDK returns your configuration unchanged. No code change is needed. |
+
+In the Portal these workloads appear under the name you passed as `job_id`, with the run type *SDK*.
+
+## Lakeflow Declarative Pipelines (DLT)
+
+Grant the `zipher` group `CAN_MANAGE` on each pipeline. Zipher manages the pipeline's cluster configuration through the pipelines API. Serverless pipelines are handled through offloading ([Serverless offloading](/guides/serverless-offloading)). {/* TODO: requires confirmation: scope and limits for pipelines */}
+
+## Serverless jobs
+
+Zipher optimizes a serverless job by moving its eligible tasks to classic compute when that costs less. [Serverless offloading](/guides/serverless-offloading) describes the requirements, which are stricter than for classic jobs.
+
+## SQL warehouses
+
+Zipher manages a warehouse's size, minimum and maximum cluster count, and auto stop, on a schedule that follows the warehouse's load through the day and week.
+
+- **Requirements:** `CAN_MANAGE` on each warehouse for the `zipher` group, and system tables access including `system.query.history` ([step 3](/installation/install#step-3-grant-system-tables-access-recommended)).
+- **Enable:** in the Portal on the **SQL Warehouses** tab, or with the warehouse settings API. Zipher records the warehouse's current configuration as the baseline when you enable it.
+- **Disable:** Zipher returns the warehouse to the recorded baseline.
+- **Supported types:** serverless and classic. {/* TODO: requires confirmation: whether Pro warehouses are supported */}
+
+SQL warehouse optimization is switched on per account. Ask Zipher to enable it if the tab is not visible.
+
+## All-purpose clusters
+
+Zipher is installed on the cluster itself, and the cluster is optimized as one unit across everything that runs on it.
+
+- **Requirements:** `CAN_MANAGE` on the cluster for the `zipher` group.
+- **Restart:** the Collector starts with the cluster, so installation takes effect at the next cluster start. By default Zipher changes the configuration only while the cluster is terminated. Agree a restart window with Zipher if the cluster is long-running.
+- **Jobs that run on the cluster:** cost and savings are reported for the cluster as a whole, not per job.
+
+All-purpose cluster optimization is switched on per account. Ask Zipher to enable it if the tab is not visible.
+
+## Streaming and continuous jobs
+
+Continuous jobs are supported. A new configuration takes effect when the cluster restarts, so Zipher applies changes in restart windows you agree on. Batch completion time monitoring can alert you when a stream falls behind ([Configure jobs with tags](/guides/configure-with-tags), `zipher_bct_monitoring`).
+
+## Limits
+
+| Area | Limit |
+| --- | --- |
+| Workloads that cannot run on classic compute | Not optimized. This includes streaming tables and other features that exist only on serverless. |
+| All-purpose clusters | Savings are not attributed to individual jobs or users on a shared cluster. |
+| Code and queries | Zipher optimizes compute. It does not rewrite your code or SQL. |
+| Cluster policies | Zipher stays inside your policies. A policy that fixes the node type and size leaves nothing to optimize. |
+| Other platforms | Databricks only. |

@@ -1,0 +1,14 @@
+---
+title: "Removing Zipher"
+description: "Remove Zipher from a workspace and restore your job definitions."
+---
+
+Follow the order below. Disabling first lets Zipher restore every job definition while it still has access.
+
+1. **Disable all workloads.** Use the *disable all jobs* API or the Portal, and disable any SQL warehouses and all-purpose clusters individually.
+2. **Confirm the restore.** Open a few jobs in Databricks and check that their cluster definitions are yours, with no Zipher init script, tags or environment variables. All-purpose clusters return to your configuration at their next restart.
+3. **Remove SDK calls** from your orchestrator code. Until you do, the calls return your configuration unchanged.
+4. **Remove the workspace assets.** Run `zipher remove` as a workspace admin. It lists the group, service principal, secret scope and directory it found, and deletes them after you confirm. Or delete the four assets by hand.
+5. **Remove the rest:** system table grants, the Unity Catalog volume from [step 2](/installation/install#step-2-add-a-unity-catalog-volume-for-the-init-script-standard-access-mode-only), Zipher's `z-<id>` SQL warehouse if one was created, and Zipher's IP addresses from your access lists.
+6. **Remove billing access.** Delete the `ZipherCloudStack` CloudFormation stack, or run `terraform destroy` on the Azure module. Empty the cost export bucket first if CloudFormation asks you to.
+7. **Ask Zipher to close the workspace.** Zipher stops all collection and deletes the stored credentials. Request deletion of your historical data in the same message if you want it removed.

@@ -1,0 +1,55 @@
+---
+title: "Managing Zipher"
+description: "Pausing, tuning, rotating credentials and adding workloads."
+---
+
+Everything Zipher does can be paused, tuned or removed by you. This section covers the operations you are most likely to need.
+
+## Pausing and disabling
+
+| You want to | Portal | Tag | API |
+| --- | --- | --- | --- |
+| Keep learning but stop applying changes on a job | Set the job's mode to Passive Learning |  | `passive_only: true` in job settings |
+| Disable Zipher on a job | Turn Zipher off in the job's settings | Set `zipher_enabled` to `false`, or remove the tag | `enabled: false` in job settings |
+| Disable Zipher on every job in a workspace | **Admin → Account → Workloads → Disable All** (admin role), or bulk edit on the **All Workloads** page |  | `POST /workspaces/{workspace_id}/disable-all-jobs` (admin role) |
+| Disable Zipher on a SQL warehouse | Turn it off in the warehouse's settings |  | `enabled: false` in warehouse settings |
+
+A disabled job runs on your own configuration from its next run. Zipher restores your job definition and stops adding the Collector. Disabling a job also clears its other Zipher settings in the Portal.
+
+## Tuning a workload
+
+| Setting | What it does |
+| --- | --- |
+| Optimization preference | `cost`, `balanced` or `performance`. Tells Zipher which way to lean when cost and run time pull apart. |
+| Target duration | The run time the job should stay within. Zipher sizes the cluster to meet it and alerts when a run exceeds it. |
+| Skip runs | Runs a share of the job's runs on your original configuration, either every Nth run or on a time schedule. This keeps a current baseline for measuring savings. |
+| Restart learning | Discards what Zipher learned about the job and starts over. Use it after a major change to the job's logic or data volume. |
+| Batch completion time monitoring | For continuous jobs: alerts when batches stop arriving or run too long. |
+
+## Rotating credentials
+
+Databricks OAuth secrets expire. Rotate the service principal's secret before the expiry date you noted in [step 5](/installation/install#step-5-send-the-connection-details-to-zipher).
+
+1. In Databricks, generate a new OAuth secret for the service principal.
+2. Send it to Zipher with the API, using an admin API key:
+
+```bash
+curl -X POST "https://platform.zipher.cloud/v1/workspaces/<workspace_id>/databricks-token" \
+  -H "X-API-Key: $ZIPHER_PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"client_id": "<application-id>", "client_secret": "<new-secret>"}'
+```
+
+3. Confirm in the Portal that new runs keep appearing, then delete the old secret in Databricks.
+
+If your account has no API access, send the new secret to Zipher over the secure channel used at onboarding.
+
+## Adding workloads and workspaces
+
+- **More jobs in the same workspace:** grant the `zipher` group `CAN_MANAGE` on them, or rerun `zipher setup --jobs-list ...`, then enable them.
+- **Another workspace:** repeat [Installation](/installation/install) for that workspace. Each workspace has its own service principal credentials and its own Zipher API key. All workspaces appear under the same account in the Portal.
+
+## Removing Zipher
+
+To remove Zipher from a workspace, contact [support@zipher.cloud](mailto:support@zipher.cloud) and Zipher will walk you through it.
+{/* TODO: publish the step-by-step removal guide in drafts/removing-zipher.mdx once the offboarding restore order is fixed and confirmed. */}

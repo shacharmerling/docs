@@ -1,0 +1,80 @@
+---
+title: "Troubleshooting"
+description: "Common installation problems by symptom, with causes and fixes."
+---
+
+Find the symptom in the tables below. If the fix does not work, contact your Zipher solutions engineer or [support@zipher.cloud](mailto:support@zipher.cloud) with the workspace URL, the job ID and the run ID.
+
+## Connecting the workspace
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| Zipher reports that credential verification failed | The service principal was created at account level but not assigned to this workspace, or the credentials belong to a different workspace | Assign the service principal to the workspace and confirm the workspace URL you sent |
+| Verification fails on a quiet workspace | Verification reads recent job runs. A workspace with no runs in the last 24 hours has nothing to read. | Trigger any job once and ask Zipher to retry |
+| Verification times out or returns a network error | The workspace has IP access lists or a firewall that blocks Zipher | Add Zipher's static IP addresses to the workspace IP access list ([step 4](/installation/install#step-4-allow-network-traffic-if-restricted)) |
+| `invalid_client` errors after a period of normal operation | The service principal's OAuth secret expired or was deleted | Generate a new secret and update it in Zipher ([Managing Zipher](/guides/managing-zipher), *Rotating credentials*) |
+| `zipher setup` fails with a permission error | The credentials used to run it are not workspace admin | Run it with a workspace admin profile. Add `--verbose` to see the full error. |
+| `zipher setup` or the SDK fails to install with a dependency conflict | Another package pins an older `pydantic` or `databricks-sdk` | Install in a clean virtual environment. The SDK needs `pydantic` 2.4 or later and `databricks-sdk` 0.30 or later. |
+
+## Portal
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| You are sent to a *Welcome* page after signing in | You signed in with your company email but have not been invited | Ask your Zipher admin to invite you from **Admin > Users** |
+| The Portal opens but shows no workspace | The workspace was connected within the last hour | Wait up to an hour. If it is still missing, contact Zipher. |
+| A job is missing from the workloads list | Zipher's service principal has no permission on the job, or the job has not run in the collection window | Grant `CAN_VIEW` or `CAN_MANAGE` on the job |
+| A job is listed but cannot be enabled | The `zipher` group has `CAN_VIEW` only | Grant `CAN_MANAGE` on the job |
+| Costs are marked with an asterisk | The cost is estimated. Billing data is not connected, or has not arrived yet. | Grant system tables access ([step 3](/installation/install#step-3-grant-system-tables-access-recommended)) and connect cloud billing ([step 9](/installation/install#step-9-connect-cloud-billing-data-optional)). AWS cost data arrives up to three days after the run. |
+
+## Collector and installed jobs
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| A job that worked with Zipher stops being optimized after a deployment | Your CI/CD, Terraform or Asset Bundle deployment replaced the job's permissions and removed the `zipher` group | Add the `zipher` group's `CAN_MANAGE` to the job's permissions in your code |
+| The cluster fails to start with an init script error on a Standard access mode cluster | Workspace-file init scripts are not allowed in Standard access mode | Complete [step 2](/installation/install#step-2-add-a-unity-catalog-volume-for-the-init-script-standard-access-mode-only) so the script is served from a Unity Catalog volume, and confirm the volume path is on the metastore allowlist |
+| The run completes but the Portal shows no utilization charts | The Collector could not reach Zipher, or could not install its dependencies | Check that cluster nodes can reach `api.zipher.cloud` and `pypi.org` on port 443. For clusters without internet access, contact Zipher. |
+| The cluster starts but logs a secret resolution error for `ZIPHER_API_KEY` | The identity that owns or runs the cluster cannot read the `zipher` secret scope | Grant `READ` on the scope to `users`, or to the specific run-as identity |
+| The init script is reported as not found or not readable | The run-as identity cannot read `/zipher_script` | Grant `CAN_READ` on the directory to `users`, or to the specific run-as identity |
+| Zipher's configuration is rejected by Databricks before the run | A cluster policy forbids a value Zipher chose, or the policy changed | Zipher falls back to your configuration for that run. Tell Zipher about the policy change so the allowed range is refreshed. |
+| The cluster fails to start with a capacity or quota error | Not enough subnet IP addresses, spot capacity, or (on Azure) vCPU quota for the instance family Zipher chose | Zipher falls back to your configuration after such failures. Raise the quota, or tell Zipher which instance families to avoid. |
+| A job with a Docker container image fails to start from an instance pool | The pool does not preload the job's image | Add the image to the pool's preloaded images |
+| The job's status stays **Passive Learning** after you switched it to Active | The switch applies from the next run, and the status follows the latest run | Wait for the next run to finish |
+| A run executes on your original configuration although the job is Active | It was a skip run, or Zipher fell back after a recent failure | Check the run's page in the Portal, which states the reason. Adjust skip settings in the job's Zipher settings. |
+
+## System tables and billing data
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| Grants fail with a permission error | The person running them is not a metastore admin, or the system schema is not enabled | Ask an account admin to enable the schema and a metastore admin to run the grants |
+| Databricks cost stays estimated although grants are in place | No SQL warehouse is available to Zipher, or the service principal lacks *Databricks SQL access* | Complete the warehouse option in [step 3](/installation/install#step-3-grant-system-tables-access-recommended) |
+| System table data stops arriving after it worked | The warehouse you provided was deleted, or the *Unrestricted cluster creation* entitlement was removed | Restore the warehouse or the entitlement |
+| A warehouse named `z-<id>` appears in your workspace | It is the warehouse Zipher created for system table queries | No action. It is 2X-Small with a 1-minute auto stop. To use your own warehouse, see [step 3](/installation/install#step-3-grant-system-tables-access-recommended). |
+| AWS: no cloud cost after a week | The role's trust policy or the bucket policy was changed, or the `ClusterId` cost allocation tag is not active | Redeploy the stack unchanged, and confirm in the Billing console that the `ClusterId` tag is active |
+| Azure: no cloud cost after a week | The export is not producing files, the container name differs from the one sent to Zipher, or the storage firewall blocks Zipher | Check the export's run history in Cost Management, confirm the container name, and allow Zipher's static IP addresses on the storage account |
+
+## SDK jobs
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| `update_existing_conf` always returns your configuration unchanged | The workload is new and still learning, Zipher is disabled for it, or the call timed out | Check the workload's status in the Portal. Check that the orchestrator can reach `api.zipher.cloud`. |
+| HTTP 403 from the SDK | The API key belongs to a different workspace than `customer_id` | Use the key and workspace identifier that Zipher issued together |
+| HTTP 414 | The request is larger than about 8 KB | Send one task per call, and remove unused fields from the configuration |
+| Each run appears as a new workload in the Portal | `job_id` changes between runs, for example because it includes a date | Pass a stable name |
+
+## Serverless offloading
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| An offloaded task fails with a missing module | Zipher could not read the notebook's environment, so its dependencies were not carried over | Grant `CAN_READ` on the notebook, or declare the dependencies in the task's environment in the job definition |
+| An offloaded task cannot reach storage, a database or an API | The destination allows the serverless network but not your classic network | Update the firewall, endpoint or allowlist as described in [Serverless offloading](/guides/serverless-offloading) |
+| The offload cluster is not created | The job's run-as identity is not allowed to create clusters | Grant the entitlement, or a cluster policy the identity can use |
+| The job misses its deadline after offloading | Classic cluster start time was not allowed for | Set a target duration for the job, or keep that job on serverless |
+
+## Known limitations
+
+- Clusters in Standard access mode need the Unity Catalog volume from [step 2](/installation/install#step-2-add-a-unity-catalog-volume-for-the-init-script-standard-access-mode-only).
+- Notebooks in Git folders cannot be read for serverless offloading.
+- Savings are not attributed to individual jobs on a shared all-purpose cluster.
+- A change of configuration on a continuous job or an all-purpose cluster takes effect only at a restart.
+- Cloud cost on AWS arrives with a delay of up to three days.
+- With the gateway setup, which keeps the Databricks credentials in your own account, SQL warehouse, all-purpose cluster, pipeline and serverless features are not available.

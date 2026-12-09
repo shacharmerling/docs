@@ -6,6 +6,9 @@ description: "Control Zipher job settings from the Databricks job definition."
 You can control Zipher job settings with tags on a Databricks job. Add any of the tags below and Zipher
 applies the configuration automatically. Each setting is a separate tag; add only the ones you need.
 
+Tags suit teams that define jobs in Terraform, Asset Bundles or any other code: the Zipher settings live
+next to the job definition and go through the same review.
+
 <Note>
   Prefer code? The [API reference](/api-reference/introduction) manages the same settings over REST.
 </Note>
@@ -91,10 +94,25 @@ All job tags on one job:
 }
 ```
 
+The same tags in a Databricks Asset Bundle:
+
+```yaml
+resources:
+  jobs:
+    daily_orders_etl:
+      name: daily-orders-etl
+      tags:
+        zipher_enabled: "true"
+        zipher_optimization_preference: "cost"
+        zipher_target_job_duration: "60m"
+```
+
 ## Cluster tags
 
-{/* In the portal this section shows only for accounts with the cluster target duration flag.
-     Decide whether it belongs in the public docs before publishing. */}
+<Note>
+  Cluster tags are available to accounts that have per-cluster target duration switched on. Ask Zipher
+  if you need it.
+</Note>
 
 Some settings apply to a single cluster of a job. Set them in the cluster's `custom_tags`: a job
 cluster under `job_clusters`, or a task's own `new_cluster`. Zipher must be enabled on the job.
@@ -120,3 +138,10 @@ Target duration (SLA) of one cluster. Zipher alerts when the cluster runs longer
   ]
 }
 ```
+
+## How tags interact with the Portal and the API
+
+Tags, the Portal and the API all write the same job settings. A value set by a tag is applied each time
+Zipher reads the job's tags, so a setting you manage by tag should be changed in the tag.
+
+{/* TODO: requires confirmation: how quickly a tag change takes effect, and which source wins when they disagree. */}
