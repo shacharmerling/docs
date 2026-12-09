@@ -1,0 +1,31 @@
+---
+title: "Audit logs"
+description: "See who changed what in Zipher, and when."
+---
+
+Zipher records every change made through the Portal or the API.
+
+## Account activity
+
+**Admin → Audit Logs** shows **Account Activity** for the whole account, with the time, event, details, who
+performed it, the entity it changed and the workspace. You need the **Admin** role.
+
+Recorded events include:
+
+| Area | Events |
+| --- | --- |
+| Jobs, all-purpose clusters and SQL warehouses | Configuration created, updated, enabled or disabled; learning restarted; bulk enable and disable |
+| Account settings | DBU price changes, skip rate changes and resets, serverless offloading changes |
+| Users | User created, role changed, activated or deactivated; invitations sent or revoked |
+| API keys | User and service API keys created or deleted |
+| Support | Support tickets created, updated or deleted |
+
+## One job or warehouse
+
+The **Audit Log** button on a job's page or a warehouse's page shows the changes to that job or warehouse
+only. Any role can open it.
+
+## With the API
+
+The API has audit log endpoints for a workspace and for a job. See the
+[API reference](/api-reference/introduction).

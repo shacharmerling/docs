@@ -1,0 +1,47 @@
+---
+title: "Account settings"
+description: "DBU pricing, account-wide workload switches and Zipher usage."
+---
+
+Account settings live under **Admin**, which needs the **Admin** role. Settings apply to the workspace selected
+at the top of the page, or to the whole account under **All Workspaces**.
+
+## DBU pricing
+
+Under **Admin → Account → Pricing Configuration**, set the price you pay per DBU for each Databricks SKU:
+
+- Jobs Compute
+- Jobs Compute (Photon)
+- All-Purpose Compute
+- All-Purpose Compute (Photon)
+- SQL Compute
+- SQL Pro Compute
+- Serverless SQL Compute
+
+Zipher uses these prices for the Databricks cost of your workloads, so they affect every cost and savings
+figure in the Portal. A SKU without a price you set is priced from your Databricks account prices, or the list
+price. A Photon SKU without a price of its own uses the price of its non-Photon SKU.
+
+Prices are per DBU, with up to 6 decimal places, and at most 1.
+
+<Note>
+  Some accounts have pricing locked, and the section isn't shown. Ask Zipher to change a locked price.
+</Note>
+
+{/* TODO: confirm whether a price change applies to past usage or only from the change onwards. */}
+
+## Workload switches
+
+Under **Admin → Account → Workloads**:
+
+| Setting | What it does |
+| --- | --- |
+| **Disable Zipher on All Jobs** | Disables Zipher on every job in the selected workspace. Jobs run on your own configuration from their next run. It can take a few minutes for every job to be disabled. |
+| **Serverless Offloading** | Lets eligible serverless workloads across the account be offloaded to classic compute. See [Serverless offloading](/guides/serverless-offloading). |
+
+## Zipher usage
+
+**Admin → Usage** charts **Zipher Usage Over Time (DBUs)**, either daily or cumulative, over a date range you
+choose. Some accounts don't have this page.
+
+{/* TODO: define what counts as Zipher usage (the DBUs Zipher bills on?). */}

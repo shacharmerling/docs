@@ -42,7 +42,10 @@
               "guides/workload-support",
               "guides/configure-a-job",
               "guides/configure-with-tags",
+              "guides/skips",
               "guides/serverless-offloading",
+              "guides/all-purpose-clusters",
+              "guides/sql-warehouses",
               "guides/managing-zipher"
             ]
           },
@@ -50,8 +53,18 @@
             "group": "Using the portal",
             "pages": [
               "guides/portal-overview",
+              "guides/savings",
+              "guides/export-data",
+              "guides/support-tickets"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "guides/account-settings",
               "guides/users-and-roles",
-              "guides/api-keys"
+              "guides/api-keys",
+              "guides/audit-logs"
             ]
           }
         ]
