@@ -20,6 +20,18 @@ organization.
 
 {/* TODO: confirm the invite flow (email invite, domain restriction) and what an invitee sees. */}
 
+Pending invitations are listed with when they were sent, their status and when they expire. Use
+**Resend Invitation** or **Revoke Invitation** on one that hasn't been accepted.
+
+## Manage users
+
+**Admin → Users** lists everyone in the account. Filter it by **Admins**, **Editors** or **Viewers**.
+
+- **Edit User** changes a user's role.
+- **Deactivate User** removes a user's access without deleting them. **Activate User** restores it.
+
+Every change is recorded in the [audit log](/guides/audit-logs).
+
 <Note>
   If your account manages users through your identity provider's directory sync, users can't be invited
   or changed in Zipher. Make the change in your identity provider instead.

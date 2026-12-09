@@ -1,0 +1,74 @@
+---
+title: "Savings"
+description: "How Zipher measures what it saves you, and how to read the Savings page."
+---
+
+The **Savings** page shows what Zipher saved over a period you choose, how much of your spend it covers,
+and what it projects for a full year.
+
+<Note>
+  The Savings page is in beta and may be enabled for your account. Ask Zipher if you don't see it in the
+  navigation.
+</Note>
+
+## How savings are calculated
+
+Zipher measures savings against your own baseline, not against list prices or a model.
+
+- **Skipped runs are the baseline.** A skipped run is a run of a Zipher-enabled job that ran on your
+  original configuration, without Zipher. See [Skips](/guides/skips).
+- **Which workloads count.** A workload is included only when it has both Zipher-optimized runs and skipped
+  runs in the selected period. Retries and runs without a recorded actual cost are left out.
+- **Per workload,** the average cost of Zipher-optimized runs is compared with the average cost of
+  skipped runs over the period. The difference is Zipher's estimated savings.
+- **Projected annual savings** assume the workload keeps behaving as it did in the period. For each workload,
+  Zipher combines the savings per run, how often the workload runs, and the share of its runs that were
+  active in the period, then adds up all included workloads.
+
+{/* TODO: the "share of runs that were active" clause is dropped for accounts with ignoreZipherShare; confirm
+     whether the public page should mention that variation. */}
+
+The page repeats this under **How are savings calculated?**
+
+## Reading the page
+
+### Choose the period
+
+Pick a month from the month list, which covers the last 12 months, or choose a date range or one of the
+presets **Last 2 Months** and **Last 3 Months**.
+
+Some accounts see whole calendar months only: the list is labelled **Select month** and opens on the
+previous month.
+
+### Quick filters
+
+| Filter | What it does |
+| --- | --- |
+| **Successful Runs Only** | Leaves failed runs out of the calculation. |
+| **Skipped Runs > 2** | Includes only workloads with more than two skipped runs in the period. Recommended for the most accurate estimates. |
+
+### Summary cards
+
+| Card | What it shows |
+| --- | --- |
+| **Workspace Coverage** | The share of your workspace's spend (or the account's, under **All Workspaces**) that runs with Zipher installed, and how many workloads have Zipher installed. |
+| **Savings Coverage** | The share of Zipher-installed workloads that have enough skipped runs to be included in the savings calculation. |
+| **Overall Savings** | Total savings and the savings percentage, with the cost **With Zipher** next to the estimated cost without it. |
+| **Projected Annual Savings** | The savings projected over a full year. |
+
+Below the cards, **Savings Over Time** charts savings by day.
+
+## Getting more reliable numbers
+
+Savings depend on skipped runs, so the more skipped runs a workload has, the better its estimate.
+
+- **Coverage is low:** raise the skip rate for your workloads, or choose a longer period.
+- **A workload's cost follows a cycle** (for example, heavier on Mondays): spread its skipped runs across the
+  whole cycle, or use a skip schedule long enough to cover one cycle.
+
+## Costs behind the numbers
+
+Savings use actual costs: your Databricks bill and, when you've connected it, your cloud provider's bill
+([step 9](/installation/install#step-9-connect-cloud-billing-data-optional)). Costs can take up to 7 days to
+fully arrive, so the most recent days fill in over time. Databricks costs use the prices in
+[DBU pricing](/guides/account-settings#dbu-pricing).

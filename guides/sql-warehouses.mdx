@@ -1,0 +1,45 @@
+---
+title: "SQL warehouses"
+description: "Turn on Zipher for a Databricks SQL warehouse and read its metrics."
+---
+
+Zipher manages a warehouse's size, its minimum and maximum cluster count, and auto stop, on a schedule that
+follows the warehouse's load through the day and week. [Workload support](/guides/workload-support#sql-warehouses)
+lists what a warehouse needs before you turn Zipher on.
+
+<Note>
+  SQL warehouse optimization may be enabled for your account. Ask Zipher if you don't see the **SQL
+  Warehouses** tab on the **Workloads** page.
+</Note>
+
+## Find your warehouses
+
+The **SQL Warehouses** tab on the **Workloads** page lists each warehouse with its name and ID, whether
+Zipher is on, annual cost, type, auto-stop, whether it's serverless, and its engine (Photon or Standard). Search
+by name, filter, or export the list with **Export CSV**.
+
+## Turn Zipher on or off
+
+You need the **Editor** or **Admin** role.
+
+1. Open the warehouse and click **Edit Configuration**.
+2. In **Warehouse Configuration**, turn on **Enable Zipher**.
+3. Choose the **Cost vs Performance** balance: **Cost**, **Balanced** or **Performance**.
+4. Click **Save Changes**.
+
+When you turn Zipher on, it records the warehouse's current configuration as the baseline. Turning Zipher off
+returns the warehouse to that baseline and clears the **Cost vs Performance** setting.
+
+{/* TODO: the API has warehouse settings endpoints, left out of the public API reference. Mention and link
+     them here if they become public. */}
+
+## The warehouse page
+
+| Section | What it shows |
+| --- | --- |
+| Summary | Zipher status, query count, success rate, average queue wait time and projected annual cost |
+| Configuration | Type, serverless, engine, auto-stop, cluster size and scaling |
+| Charts | Cost over time, query count, total CPU time, queue wait time (median, average and maximum), success rate, and active workers over time |
+
+**Audit Log** on the warehouse page lists every change to the warehouse's Zipher settings. See
+[Audit logs](/guides/audit-logs).

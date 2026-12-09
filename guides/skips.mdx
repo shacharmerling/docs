@@ -1,0 +1,54 @@
+---
+title: "Skips"
+description: "Run some jobs without Zipher to keep a baseline, and set skip rates for the account, a workspace or a job."
+---
+
+A skip is a run of a Zipher-enabled job that runs on your original configuration, without Zipher. Skipped runs
+are the baseline Zipher compares its optimized runs against, so they are what makes the
+[savings figures](/guides/savings) possible.
+
+## Skip cadence
+
+A skip setting is one of:
+
+| Setting | What it does |
+| --- | --- |
+| **Every N runs** | Zipher is disabled for every Nth run. For example, 5 means every fifth run runs without Zipher. N is between 2 and 200. |
+| **On a schedule** | Skips on a time interval you set, starting **Now**, at the **Start of day**, or from a date you pick. The page previews the next three skips. |
+| **No skips** | Zipher stays on for every run. |
+
+## Where a job's skip setting comes from
+
+Skip settings are inherited at three levels. The most specific one that is set wins.
+
+1. **Account default.** Applies to every workspace that doesn't set its own.
+2. **Workspace override.** Replaces the account default for one workspace. It can also turn skips off for
+   that workspace.
+3. **Job setting.** In a job's [Workload Configuration](/guides/configure-a-job), the Skips card offers
+   **Inherit**, **Custom** or **Off**. An inherited value is labelled **Inherited from workspace** or
+   **Inherited from account**.
+
+The `zipher_skip_rate` [job tag](/guides/configure-with-tags#zipher_skip_rate) sets the job level too.
+
+## Set the account default or a workspace override
+
+You need the **Admin** role.
+
+1. Open **Admin** and go to **Zipher Skips**.
+2. Under **Global Skip Rate**, set the **Account default**.
+3. To override it for one workspace, select that workspace at the top of the page, choose **Override**, and
+   set its cadence. Choose **Inherit account default** to remove the override.
+
+With **All Workspaces** selected, the page shows only the account default.
+
+## Reset job-level skip rates
+
+**Reset workload-level skip rates** clears the skip setting of every job, so every job falls back to its
+workspace or account setting. This can't be undone.
+
+## Choosing a skip rate
+
+More skips give more reliable savings figures, and fewer skips leave more runs optimized. If the Savings page
+shows low **Savings Coverage**, raise the skip rate or choose a longer period there.
+
+{/* TODO: a recommended default skip rate, if Zipher has one. */}
