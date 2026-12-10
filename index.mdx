@@ -1,9 +1,37 @@
 ---
 title: "Introduction"
-description: "What Zipher does, how it connects to your environment, and what onboarding looks like."
+description: "Zipher makes your data infrastructure dynamic, intelligent and cost-effective."
 ---
 
-Zipher reduces the cost of your Databricks workloads and keeps them stable by choosing the right compute for each workload and adjusting it while the workload runs. These docs take you from a first conversation to a workspace where Zipher is installed, verified and ready to optimize.
+Zipher makes your data infrastructure dynamic, intelligent and cost-effective. It learns each workload and
+manages it end to end, finding the best way to run it as your data, your deadlines and cloud capacity change.
+You don't need to touch the workload's code.
+
+These docs cover Zipher for Databricks. They take you from a first conversation to a workspace where Zipher is
+installed, verified and ready to optimize.
+
+## Capabilities
+
+<Columns cols={2}>
+  <Card title="Dynamic infrastructure" icon="server">
+    Zipher continuously chooses the most suitable compute for each workload: instance types, spot or
+    on-demand, Photon and cluster size. It keeps adjusting while the workload runs.
+  </Card>
+  <Card title="Capacity monitoring" icon="gauge">
+    Zipher tracks available capacity in your environment and across availability zones, and places
+    workloads where capacity is available right now.
+  </Card>
+  <Card title="Deadline-aware optimization" icon="clock">
+    Tell Zipher when a workload needs to finish. Zipher balances cost against that target duration.
+  </Card>
+  <Card title="Serverless offloading" icon="arrow-right-arrow-left" href="/guides/serverless-offloading">
+    Zipher can move serverless workloads to classic compute when classic runs them for less.
+  </Card>
+</Columns>
+
+{/* TODO: the website also lists Adaptive Orchestration (Zipher picks the start time to meet a deadline) and
+     Framework Adaptability (routing between Spark, Databricks, DuckDB, EMR, Trino, Snowflake and others).
+     Add them here once they are available to customers and documented. */}
 
 ## What Zipher does
 
